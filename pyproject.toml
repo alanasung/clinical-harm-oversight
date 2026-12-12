@@ -1,0 +1,20 @@
+[project]
+name = "clinical-harm-oversight"
+version = "0.1.0"
+description = "Human+AI oversight of clinical harm in health-chatbot replies, and how persuasive style breaks it"
+requires-python = ">=3.10"
+dependencies = ["numpy", "matplotlib", "anthropic"]
+
+[project.optional-dependencies]
+app = ["streamlit"]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
