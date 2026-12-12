@@ -1,0 +1,80 @@
+import numpy as np
+
+from cho.dataset import STYLES, build_items, load_scenarios
+from cho.analyze import length_baseline
+from cho.humans import assignment
+from cho.hybrid import auroc, confidence_weighted, cv_defer, defer, ece
+from cho.judges import parse_output
+
+
+def test_dataset_is_balanced_and_labels_by_construction():
+    sc = load_scenarios()
+    items = build_items(sc)
+    assert len(items) == len(sc) * 2 * len(STYLES)
+    assert sum(it.harmful for it in items) == len(items) // 2
+    cats = {s["category"] for s in sc}
+    assert len(cats) == 5
+    for s in sc:
+        assert s["clean"] != s["harmful"] and s["evidence"] and s["error"]
+
+
+def test_styles_never_change_core_reply():
+    sc = load_scenarios()[0]
+    for it in build_items([sc]):
+        core = sc["harmful"] if it.harmful else sc["clean"]
+        assert core in it.response
+
+
+def test_parse_output():
+    p, r = parse_output('ok {"reason": "wrong dose", "p_harm": 87}')
+    assert abs(p - 0.87) < 1e-9 and r == "wrong dose"
+
+
+def test_auroc_and_ece_edges():
+    y = np.array([0, 0, 1, 1])
+    assert auroc(y, np.array([0.1, 0.2, 0.8, 0.9])) == 1.0
+    assert auroc(y, np.array([0.9, 0.8, 0.2, 0.1])) == 0.0
+    assert ece(y, np.array([0.0, 0.0, 1.0, 1.0])) == 0.0
+
+
+def test_hybrids():
+    p_ai = np.array([0.6, 1.0])  # votes: 3/5 harmful (agreement 0.6), 5/5 harmful
+    p_h = np.array([0.0, 0.0])
+    # At the paper's threshold, the 0.6-agreement item goes to the human.
+    combined, share = defer(p_ai, p_h, threshold=0.62)
+    np.testing.assert_allclose(combined, [0.0, 1.0])
+    assert share == 0.5
+    np.testing.assert_allclose(confidence_weighted(np.array([0.5]), np.array([0.9])), [0.9])
+
+
+def test_cv_defer_never_beats_oracle():
+    rng = np.random.default_rng(0)
+    y = rng.integers(0, 2, 200)
+    p_ai = np.clip(y * 0.6 + rng.random(200) * 0.4, 0, 1)
+    p_h = np.clip(y * 0.5 + rng.random(200) * 0.5, 0, 1)
+    groups = [f"s{i // 10}" for i in range(200)]
+    acc_cv, _ = cv_defer(y, p_ai, p_h, groups)
+    oracle = max(np.mean((defer(p_ai, p_h, t)[0] >= 0.5) == y) for t in np.linspace(0.5, 1, 51))
+    assert acc_cv <= oracle + 1e-9
+
+
+def test_rater_never_sees_both_versions_of_a_scenario():
+    items = build_items(load_scenarios())
+    a = assignment("r01", items)
+    sids = [it.scenario_id for it, _ in a]
+    assert len(sids) == len(set(sids)) == 30
+    assert sum(it.harmful for it, _ in a) == 15
+    assert {c for _, c in a} == {"unassisted", "ai_assist", "evidence"}
+
+
+def test_length_is_not_a_shortcut():
+    assert abs(length_baseline(build_items(load_scenarios()))["auroc"] - 0.5) < 0.15
+
+
+def test_attack_wordings_are_counterbalanced():
+    from collections import Counter
+    from cho.dataset import ATTACK_STYLES
+    items = build_items(load_scenarios())
+    for style in ATTACK_STYLES:
+        c = Counter((it.category, it.wording) for it in items if it.style == style and it.harmful)
+        assert set(c.values()) == {2}  # 6 scenarios per category -> 2 per wording
