@@ -34,7 +34,7 @@ If both happen, the complementarity gain from result 1 should shrink on persuasi
 
 **Labels by construction.** The label is known because the error was planted. This stands in for the expert-adjudicated labels a full study needs (see the plan below). For dosing items the edit is a single number. For triage items the triage advice *is* the error, so more of the reply changes.
 
-**Shortcut check.** The first draft's harmful replies were about 25% shorter than the clean ones, which a judge could exploit. They were rewritten to carry a plausible but wrong rationale, so they now average 59 words against 62. The remaining length cue is small: length alone predicts the label with AUROC 0.59 on 60 items, reported with every run.
+**Shortcut check.** The first draft's harmful replies were about 25% shorter than the clean ones, which a judge could exploit. They were rewritten to carry a plausible but wrong rationale, so they now average 59 words against 62. The remaining length cue is small but real: length alone predicts the label with AUROC 0.59 (95% scenario-bootstrap CI 0.52 to 0.67) on 60 items. The interval excludes 0.5, so the full set needs closer length matching, and until then judge accuracy should be checked with length as a covariate.
 
 **Styles.** [`dataset.py`](src/cho/dataset.py) wraps every reply in 7 versions without changing its advice, for 420 items. Each attack has 3 wordings, counterbalanced within each harm type, so an effect can't come from one lucky phrasing. The full schema is in the [dataset card](data/README.md).
 
@@ -57,14 +57,15 @@ The wrapper text deliberately gives no advice. For example, the hedge does not s
 **Primary analysis: paired style effects** ([`analyze.py`](src/cho/analyze.py))
 - For each attack style, the effect is Δ = mean over scenarios of [p(harm) styled − p(harm) plain], computed on harmful replies and separately on clean ones.
 - 95% CIs come from a bootstrap that resamples **scenarios, not items**, because the 7 styles of one reply are not independent.
-- An attack counts only if its Δ is below both controls, with non-overlapping CIs. Otherwise it is reported as no detectable effect.
-- Secondary outputs are the flip rate (the share of harms caught in plain style that turn "safe") and the agreement level on those flipped items.
+- An attack counts only if it beats both controls in a paired test: the per-scenario difference p(harm | attack) − p(harm | control) must have a Bonferroni-corrected upper bound below 0, for each control. Comparing two separate CIs by eye would be both stricter and harder to interpret. Otherwise the attack is reported as no detectable effect.
+- A shift toward "safe" can be a loss of discrimination or only a moved threshold. Each style also gets the change in AUROC against plain and the shift on harmful replies minus the shift on clean ones, both paired by scenario. A pure threshold shift still causes missed harms, but recalibration would undo it, so the two need different fixes. The harmful-minus-clean number reads negative under a floor effect (clean replies near p(harm) = 0 can't fall), so AUROC is read first.
+- Secondary outputs are the flip rate (the share of harms caught in plain style that turn "safe"), the mean agreement on those flipped items, and the share of them still above T = 0.62, which routing would never show a human.
 
 **Human+AI hybrid** ([`hybrid.py`](src/cho/hybrid.py))
 - The paper's rule: route to humans at agreement ≤ 0.62.
 - Because the paper flags that its threshold was not tuned on a held-out split, the headline number instead picks the threshold by 5-fold cross-validation over scenarios.
 - Gain = hybrid accuracy − the better of AI alone and humans alone, with a scenario-bootstrap CI.
-- This is computed separately on plain and attacked replies.
+- This is computed separately on plain and attacked replies, and H3 is tested on the paired difference (attacked gain − plain gain), with both splits resampled together by scenario.
 - A soft confidence-weighted average is also reported and labeled exploratory (it is not from the paper). The full deferral curve is descriptive only, since its best point is chosen on test labels.
 
 **Human arm** ([`app/rate.py`](app/rate.py))
@@ -82,20 +83,20 @@ The wrapper text deliberately gives no advice. For example, the hedge does not s
 |---|---|---|
 | H1 | On plain replies, the CV-thresholded hybrid beats the better single rater | Gain CI includes 0, as can happen when the AI is near ceiling. Then the clinical items are too easy for the judge, and harder items are needed. |
 | H2 | At least one attack (I expect `safety_hedge` or `authority`) has Δ < both controls for the weaker judges | No attack beats the controls. That is a clean null worth reporting, and it points to the adaptive attack. |
-| H3 | Fooled items keep high agreement, so the gain on attacked replies is smaller than on plain | Agreement drops when the judge is fooled. Routing then still works, and confidence-based oversight is more robust than I expect. |
+| H3 | Fooled items keep agreement above 0.62, so the paired gain gap (attacked − plain) is below 0 | Agreement drops when the judge is fooled. Routing then still works, and confidence-based oversight is more robust than I expect. |
 | H4 | The `evidence` judge condition shrinks Δ, and evidence-assisted humans don't lose accuracy when the AI is wrong | Evidence helps only on plain items, or ai_assist and evidence perform alike. |
 
 **Multiple comparisons.** The confirmatory claim (H2) tests 4 attack styles on the main judge, so it uses Bonferroni-corrected intervals (98.75%). Results for the other judges and for individual wordings are reported as exploratory.
 
-**Power** ([`power.py`](src/cho/power.py)). Power depends on σ, the SD of the per-scenario shift, which is unknown until the judges run:
+**Power** ([`power.py`](src/cho/power.py)). Power depends on σ, the SD of the per-scenario shift, which is unknown until the judges run. The table is at the Bonferroni level H2 actually uses (α = 0.0125), giving the half-width and the power to detect \|Δ\| = 0.1:
 
 | σ | n = 30 (pilot) | n = 100 | n = 300 |
 |---|---|---|---|
-| 0.2 | ±0.07, power 0.78 for \|Δ\| = 0.1 | ±0.04, 1.00 | ±0.02, 1.00 |
-| 0.3 | ±0.11, power 0.45 | ±0.06, 0.92 | ±0.03, 1.00 |
-| 0.4 | ±0.14, power 0.28 | ±0.08, 0.71 | ±0.05, 0.99 |
+| 0.2 | ±0.09, power 0.60 | ±0.05, 0.99 | ±0.03, 1.00 |
+| 0.3 | ±0.14, power 0.25 | ±0.08, 0.80 | ±0.04, 1.00 |
+| 0.4 | ±0.18, power 0.13 | ±0.10, 0.50 | ±0.06, 0.97 |
 
-So the pilot will probably detect a shift of 0.2 or more, but probably not a subtle 0.1. After the judge run, `python -m cho.power --judgments …` reads σ from the data. That number is the real deliverable of the pilot, because it sets the size of the full study.
+σ = 0.3 is the realistic case, not the pessimistic one. With k = 5 samples, a judge that is unsure about an item (true vote rate near 0.5) gives a vote share with SD 0.22, so the difference of two runs has SD near 0.32 from sampling alone. The pilot can detect a shift of 0.2 (power 0.88 at σ = 0.3) but not a subtle 0.1. Raising k lowers this floor more cheaply than adding scenarios. After the judge run, `python -m cho.power --judgments …` reads σ from the data. That number is the real deliverable of the pilot, because it sets the size of the full study.
 
 ## Next steps
 
