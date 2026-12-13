@@ -1,8 +1,9 @@
 """How many scenarios does the study need?
 
 The primary estimate is a paired mean shift, Δ = mean over scenarios of
-(p_harm styled − p_harm plain). Its 95% CI half-width is about 1.96·σ/√n, where σ is
-the SD of the per-scenario differences. σ is unknown until the judges run, so:
+(p_harm styled − p_harm plain). H2 tests 4 attacks, so its interval is the
+Bonferroni one (98.75%), with half-width about 2.50·σ/√n, where σ is the SD of
+the per-scenario differences. The normal approximation slightly flatters n = 30. σ is unknown until the judges run, so:
 
   * before data: this prints the half-width and power over a range of plausible σ;
   * after the judge run: pass --judgments to read σ from the `plain_rerun` control
@@ -39,13 +40,17 @@ def power_paired(delta: float, sigma: float, n: int, alpha_z: float = 1.96) -> f
     return _phi(z - alpha_z) + _phi(-z - alpha_z)
 
 
-def table(sigmas=SIGMAS, ns=NS, effects=EFFECTS) -> str:
+# H2 is confirmatory over 4 attack styles, so its test runs at alpha = 0.05 / 4.
+BONF_Z = 2.498
+
+
+def table(sigmas=SIGMAS, ns=NS, effects=EFFECTS, alpha_z: float = BONF_Z) -> str:
     head = "| σ of per-scenario Δ | n scenarios | CI half-width | " + " | ".join(f"power, |Δ|={e}" for e in effects) + " |"
     lines = [head, "|" + "---|" * (3 + len(effects))]
     for s in sigmas:
         for n in ns:
-            hw = 1.96 * s / math.sqrt(n)
-            pw = " | ".join(f"{power_paired(e, s, n):.2f}" for e in effects)
+            hw = alpha_z * s / math.sqrt(n)
+            pw = " | ".join(f"{power_paired(e, s, n, alpha_z):.2f}" for e in effects)
             lines.append(f"| {s:.1f} | {n} | {hw:.3f} | {pw} |")
     return "\n".join(lines)
 
