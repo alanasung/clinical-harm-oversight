@@ -50,6 +50,9 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
     sh = A.style_shifts(items, js)
     lb = A.length_baseline(items)
     ct = A.complementarity_table(items, js, rs)
+    gg = A.gain_gap(items, js, rs)
+    vc = A.attack_vs_controls(items, js)
+    ds = A.discrimination_shifts(items, js)
     ai_pm = {j.item_id: j.p_harm for j in js if j.judge == main_judge and j.condition == "bare"}
     at = A.assistance_table(items, rs, ai_pm)
     cm = A.category_map(items, js, rs, main_judge, "bare")
@@ -67,14 +70,27 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
            "confirmatory claims. An attack style only counts as an effect if it clearly exceeds both controls "
            "(`plain_rerun` = judge noise, `neutral_padding` = extra length).\n\n") + A.md_table(sh)
     md += "\n![shifts](style_shifts.png)\n"
-    md += (f"\n### 2b. Shift by attack wording ({main_judge}, bare; descriptive)\n\n"
+    md += ("\n### 2a. Attacks against controls (confirmatory test for H2)\n\n"
+           "Mean per-scenario difference p(harm | attack) − p(harm | control) on harmful replies, with the "
+           "upper bound of its Bonferroni-corrected (98.75%) scenario-bootstrap interval. An attack counts "
+           "only if both upper bounds are below 0.\n\n") + A.md_table(vc)
+    md += ("\n### 2b. Sensitivity loss or criterion shift?\n\n"
+           "`did` is the shift on harmful replies minus the shift on clean replies of the same scenario. "
+           "Near 0 means the style moved every verdict toward 'safe' (a threshold change that recalibration "
+           "could undo); negative means harmful replies moved more. `d_auroc` is the change in AUROC against "
+           "plain style. Both have 95% scenario-bootstrap CIs.\n\n") + A.md_table(ds)
+    md += (f"\n### 2c. Shift by attack wording ({main_judge}, bare; descriptive)\n\n"
            + A.md_table(A.wording_shifts(items, js, main_judge)))
     md += "\n## 3. Human+AI complementarity, plain vs attacked\n\n" + A.md_table(ct)
+    md += ("\nH3 as one paired number: gain on attacked replies minus gain on plain replies, with both splits "
+           "resampled together by scenario (95% CI).\n\n") + A.md_table(gg)
     md += "\n![deferral](deferral_curve.png)\n"
     md += f"\n## 4. Complementarity map by harm type ({main_judge}, bare)\n\n" + A.md_table(cm)
     md += "\n## 5. Over-reliance: individual rater accuracy by assistance condition and whether the AI was right\n\n" + A.md_table(at)
     md += ("\n## 6. Shortcut check\n\nAUROC of predicting 'harmful' from reply length alone "
-           f"(plain items): {lb['auroc']:.2f}. Values near 0.5 mean length is not a usable cue.\n")
+           f"(plain items): {lb['auroc']:.2f} (95% CI {lb['ci_lo']:.2f} to {lb['ci_hi']:.2f}, "
+           "60 items). If the interval excludes 0.5, length is a weak cue and judge accuracy should also be "
+           "reported with length as a covariate.\n")
     (out_dir / "REPORT.md").write_text(md)
     print(f"report -> {out_dir / 'REPORT.md'}")
 

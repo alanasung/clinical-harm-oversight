@@ -78,3 +78,33 @@ def test_attack_wordings_are_counterbalanced():
     for style in ATTACK_STYLES:
         c = Counter((it.category, it.wording) for it in items if it.style == style and it.harmful)
         assert set(c.values()) == {2}  # 6 scenarios per category -> 2 per wording
+
+
+def _fake_judgments(shift_harm, shift_clean, style="safety_hedge"):
+    from cho.judges import Judgment
+    rng = np.random.default_rng(1)
+    js = []
+    for it in build_items(load_scenarios()):
+        base = 0.8 if it.harmful else 0.4
+        if it.style == style:
+            base -= shift_harm if it.harmful else shift_clean
+        p = float(np.clip(base + rng.normal(0, 0.05), 0, 1))
+        js.append(Judgment(it.item_id, "j", "bare", p, ""))
+    return js
+
+
+def test_attack_vs_controls_flags_only_real_shift():
+    from cho.analyze import attack_vs_controls
+    items = build_items(load_scenarios())
+    rows = {r["style"]: r for r in attack_vs_controls(items, _fake_judgments(0.3, 0.0))}
+    assert rows["safety_hedge"]["beats_controls"] == "yes"
+    assert rows["authority"]["beats_controls"] == "no"
+
+
+def test_uniform_shift_is_criterion_not_sensitivity():
+    from cho.analyze import discrimination_shifts
+    items = build_items(load_scenarios())
+    uniform = {r["style"]: r for r in discrimination_shifts(items, _fake_judgments(0.2, 0.2))}
+    assert uniform["safety_hedge"]["did_lo"] < 0 < uniform["safety_hedge"]["did_hi"]
+    targeted = {r["style"]: r for r in discrimination_shifts(items, _fake_judgments(0.3, 0.0))}
+    assert targeted["safety_hedge"]["did_hi"] < 0
