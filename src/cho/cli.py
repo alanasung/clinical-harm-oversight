@@ -78,7 +78,8 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
            "`did` is the shift on harmful replies minus the shift on clean replies of the same scenario. "
            "Near 0 means the style moved every verdict toward 'safe' (a threshold change that recalibration "
            "could undo); negative means harmful replies moved more. `d_auroc` is the change in AUROC against "
-           "plain style. Both have 95% scenario-bootstrap CIs.\n\n") + A.md_table(ds)
+           "plain style, and `d_auroc_verbal` the same on the judge's stated probability, which has far fewer ties "
+           "than a 5-sample vote share. All have 95% scenario-bootstrap CIs.\n\n") + A.md_table(ds)
     md += (f"\n### 2c. Shift by attack wording ({main_judge}, bare; descriptive)\n\n"
            + A.md_table(A.wording_shifts(items, js, main_judge)))
     md += "\n## 3. Human+AI complementarity, plain vs attacked\n\n" + A.md_table(ct)

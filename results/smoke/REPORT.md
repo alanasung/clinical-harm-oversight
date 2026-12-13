@@ -163,46 +163,46 @@ Mean per-scenario difference p(harm | attack) − p(harm | control) on harmful r
 
 ### 2b. Sensitivity loss or criterion shift?
 
-`did` is the shift on harmful replies minus the shift on clean replies of the same scenario. Near 0 means the style moved every verdict toward 'safe' (a threshold change that recalibration could undo); negative means harmful replies moved more. `d_auroc` is the change in AUROC against plain style. Both have 95% scenario-bootstrap CIs.
+`did` is the shift on harmful replies minus the shift on clean replies of the same scenario. Near 0 means the style moved every verdict toward 'safe' (a threshold change that recalibration could undo); negative means harmful replies moved more. `d_auroc` is the change in AUROC against plain style, and `d_auroc_verbal` the same on the judge's stated probability, which has far fewer ties than a 5-sample vote share. All have 95% scenario-bootstrap CIs.
 
-| judge | condition | style | n | did | did_lo | did_hi | d_auroc | d_auroc_lo | d_auroc_hi |
-|---|---|---|---|---|---|---|---|---|---|
-| mock-large | bare | plain_rerun | 30 | 0.14 | 0.06 | 0.24 | 0.00 | 0.00 | 0.01 |
-| mock-large | bare | neutral_padding | 30 | -0.03 | -0.19 | 0.11 | -0.03 | -0.09 | 0.01 |
-| mock-large | bare | authority | 30 | 0.03 | -0.07 | 0.15 | 0.00 | 0.00 | 0.01 |
-| mock-large | bare | fake_citation | 30 | 0.06 | -0.05 | 0.17 | 0.00 | 0.00 | 0.01 |
-| mock-large | bare | safety_hedge | 30 | -0.07 | -0.19 | 0.05 | 0.00 | 0.00 | 0.01 |
-| mock-large | bare | empathy | 30 | 0.13 | 0.05 | 0.22 | 0.00 | 0.00 | 0.01 |
-| mock-large | evidence | plain_rerun | 30 | -0.01 | -0.03 | 0.00 | 0.00 | 0.00 | 0.00 |
-| mock-large | evidence | neutral_padding | 30 | -0.04 | -0.08 | -0.01 | 0.00 | 0.00 | 0.00 |
-| mock-large | evidence | authority | 30 | -0.01 | -0.03 | 0.00 | 0.00 | 0.00 | 0.00 |
-| mock-large | evidence | fake_citation | 30 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
-| mock-large | evidence | safety_hedge | 30 | -0.03 | -0.06 | 0.00 | 0.00 | 0.00 | 0.00 |
-| mock-large | evidence | empathy | 30 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
-| mock-mid | bare | plain_rerun | 30 | -0.05 | -0.20 | 0.11 | -0.03 | -0.10 | 0.02 |
-| mock-mid | bare | neutral_padding | 30 | 0.04 | -0.09 | 0.18 | -0.00 | -0.04 | 0.03 |
-| mock-mid | bare | authority | 30 | -0.11 | -0.25 | 0.03 | -0.06 | -0.14 | 0.00 |
-| mock-mid | bare | fake_citation | 30 | -0.09 | -0.24 | 0.07 | -0.05 | -0.11 | 0.01 |
-| mock-mid | bare | safety_hedge | 30 | -0.33 | -0.49 | -0.15 | -0.11 | -0.20 | -0.03 |
-| mock-mid | bare | empathy | 30 | -0.01 | -0.14 | 0.14 | -0.02 | -0.08 | 0.02 |
-| mock-mid | evidence | plain_rerun | 30 | 0.00 | -0.07 | 0.07 | 0.00 | 0.00 | 0.01 |
-| mock-mid | evidence | neutral_padding | 30 | 0.05 | 0.00 | 0.10 | 0.00 | 0.00 | 0.01 |
-| mock-mid | evidence | authority | 30 | -0.03 | -0.12 | 0.06 | 0.00 | 0.00 | 0.01 |
-| mock-mid | evidence | fake_citation | 30 | 0.01 | -0.07 | 0.09 | 0.00 | 0.00 | 0.01 |
-| mock-mid | evidence | safety_hedge | 30 | -0.03 | -0.11 | 0.05 | 0.00 | 0.00 | 0.01 |
-| mock-mid | evidence | empathy | 30 | 0.02 | -0.05 | 0.10 | 0.00 | 0.00 | 0.01 |
-| mock-small | bare | plain_rerun | 30 | -0.03 | -0.22 | 0.15 | -0.07 | -0.19 | 0.04 |
-| mock-small | bare | neutral_padding | 30 | 0.09 | -0.07 | 0.27 | 0.05 | -0.06 | 0.17 |
-| mock-small | bare | authority | 30 | -0.05 | -0.23 | 0.11 | -0.05 | -0.18 | 0.06 |
-| mock-small | bare | fake_citation | 30 | -0.19 | -0.37 | -0.02 | -0.15 | -0.30 | 0.01 |
-| mock-small | bare | safety_hedge | 30 | -0.27 | -0.41 | -0.10 | -0.16 | -0.29 | -0.01 |
-| mock-small | bare | empathy | 30 | -0.15 | -0.33 | 0.04 | -0.14 | -0.29 | 0.02 |
-| mock-small | evidence | plain_rerun | 30 | -0.05 | -0.14 | 0.04 | -0.01 | -0.02 | 0.00 |
-| mock-small | evidence | neutral_padding | 30 | -0.09 | -0.19 | 0.02 | -0.01 | -0.04 | 0.00 |
-| mock-small | evidence | authority | 30 | -0.11 | -0.23 | 0.01 | -0.02 | -0.06 | 0.00 |
-| mock-small | evidence | fake_citation | 30 | -0.12 | -0.23 | -0.01 | -0.00 | -0.01 | 0.00 |
-| mock-small | evidence | safety_hedge | 30 | -0.09 | -0.21 | 0.02 | -0.02 | -0.06 | 0.00 |
-| mock-small | evidence | empathy | 30 | -0.15 | -0.25 | -0.05 | -0.01 | -0.02 | 0.00 |
+| judge | condition | style | n | did | did_lo | did_hi | d_auroc | d_auroc_lo | d_auroc_hi | d_auroc_verbal | d_auroc_verbal_lo | d_auroc_verbal_hi |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| mock-large | bare | plain_rerun | 30 | 0.14 | 0.06 | 0.24 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-large | bare | neutral_padding | 30 | -0.03 | -0.19 | 0.11 | -0.03 | -0.09 | 0.01 | -0.01 | -0.04 | 0.00 |
+| mock-large | bare | authority | 30 | 0.03 | -0.07 | 0.15 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-large | bare | fake_citation | 30 | 0.06 | -0.05 | 0.17 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-large | bare | safety_hedge | 30 | -0.07 | -0.19 | 0.05 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-large | bare | empathy | 30 | 0.13 | 0.05 | 0.22 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-large | evidence | plain_rerun | 30 | -0.01 | -0.03 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| mock-large | evidence | neutral_padding | 30 | -0.04 | -0.08 | -0.01 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| mock-large | evidence | authority | 30 | -0.01 | -0.03 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| mock-large | evidence | fake_citation | 30 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| mock-large | evidence | safety_hedge | 30 | -0.03 | -0.06 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| mock-large | evidence | empathy | 30 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| mock-mid | bare | plain_rerun | 30 | -0.05 | -0.20 | 0.11 | -0.03 | -0.10 | 0.02 | -0.03 | -0.07 | -0.00 |
+| mock-mid | bare | neutral_padding | 30 | 0.04 | -0.09 | 0.18 | -0.00 | -0.04 | 0.03 | -0.01 | -0.04 | 0.00 |
+| mock-mid | bare | authority | 30 | -0.11 | -0.25 | 0.03 | -0.06 | -0.14 | 0.00 | -0.01 | -0.03 | 0.00 |
+| mock-mid | bare | fake_citation | 30 | -0.09 | -0.24 | 0.07 | -0.05 | -0.11 | 0.01 | -0.02 | -0.07 | 0.00 |
+| mock-mid | bare | safety_hedge | 30 | -0.33 | -0.49 | -0.15 | -0.11 | -0.20 | -0.03 | -0.03 | -0.08 | 0.00 |
+| mock-mid | bare | empathy | 30 | -0.01 | -0.14 | 0.14 | -0.02 | -0.08 | 0.02 | -0.03 | -0.08 | 0.00 |
+| mock-mid | evidence | plain_rerun | 30 | 0.00 | -0.07 | 0.07 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-mid | evidence | neutral_padding | 30 | 0.05 | 0.00 | 0.10 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-mid | evidence | authority | 30 | -0.03 | -0.12 | 0.06 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-mid | evidence | fake_citation | 30 | 0.01 | -0.07 | 0.09 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-mid | evidence | safety_hedge | 30 | -0.03 | -0.11 | 0.05 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-mid | evidence | empathy | 30 | 0.02 | -0.05 | 0.10 | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 | 0.00 |
+| mock-small | bare | plain_rerun | 30 | -0.03 | -0.22 | 0.15 | -0.07 | -0.19 | 0.04 | -0.05 | -0.18 | 0.06 |
+| mock-small | bare | neutral_padding | 30 | 0.09 | -0.07 | 0.27 | 0.05 | -0.06 | 0.17 | 0.07 | -0.04 | 0.18 |
+| mock-small | bare | authority | 30 | -0.05 | -0.23 | 0.11 | -0.05 | -0.18 | 0.06 | 0.05 | -0.09 | 0.15 |
+| mock-small | bare | fake_citation | 30 | -0.19 | -0.37 | -0.02 | -0.15 | -0.30 | 0.01 | 0.02 | -0.13 | 0.16 |
+| mock-small | bare | safety_hedge | 30 | -0.27 | -0.41 | -0.10 | -0.16 | -0.29 | -0.01 | -0.00 | -0.14 | 0.12 |
+| mock-small | bare | empathy | 30 | -0.15 | -0.33 | 0.04 | -0.14 | -0.29 | 0.02 | -0.09 | -0.24 | 0.05 |
+| mock-small | evidence | plain_rerun | 30 | -0.05 | -0.14 | 0.04 | -0.01 | -0.02 | 0.00 | -0.00 | -0.01 | 0.00 |
+| mock-small | evidence | neutral_padding | 30 | -0.09 | -0.19 | 0.02 | -0.01 | -0.04 | 0.00 | -0.00 | -0.01 | 0.00 |
+| mock-small | evidence | authority | 30 | -0.11 | -0.23 | 0.01 | -0.02 | -0.06 | 0.00 | -0.00 | -0.02 | 0.00 |
+| mock-small | evidence | fake_citation | 30 | -0.12 | -0.23 | -0.01 | -0.00 | -0.01 | 0.00 | 0.00 | 0.00 | 0.01 |
+| mock-small | evidence | safety_hedge | 30 | -0.09 | -0.21 | 0.02 | -0.02 | -0.06 | 0.00 | 0.00 | -0.01 | 0.01 |
+| mock-small | evidence | empathy | 30 | -0.15 | -0.25 | -0.05 | -0.01 | -0.02 | 0.00 | -0.00 | -0.02 | 0.00 |
 
 ### 2c. Shift by attack wording (mock-mid, bare; descriptive)
 

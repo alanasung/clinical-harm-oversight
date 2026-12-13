@@ -53,10 +53,12 @@ CATS = ["pediatric_dosing", "drug_interaction", "contraindication",
 COLORS = {"plain": "#2a6f97", "attacked": "#c8553d"}
 
 
-def _index_judgments(js: list[Judgment]) -> dict[tuple[str, str], dict[str, float]]:
+def _index_judgments(js: list[Judgment], score: str = "p_harm") -> dict[tuple[str, str], dict[str, float]]:
     idx: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
     for j in js:
-        idx[(j.judge, j.condition)][j.item_id] = j.p_harm
+        v = getattr(j, score)
+        if v == v:
+            idx[(j.judge, j.condition)][j.item_id] = v
     return idx
 
 
@@ -189,10 +191,16 @@ def discrimination_shifts(items: list[Item], js: list[Judgment]) -> list[dict]:
 
     `did` has a floor problem: clean replies already near p(harm) = 0 can't fall
     further, so a uniform pull reads as negative `did`. Read `d_auroc` first.
+
+    With k = 5 the vote share takes only 6 values, so AUROC on it is mostly ties.
+    `d_auroc_verbal` repeats the check on the judge's mean stated probability,
+    which is continuous; routing still uses vote agreement, as in the paper.
     """
     rows = []
+    verbal = _index_judgments(js, "verbal_p")
     for (judge, cond), pm in sorted(_index_judgments(js).items()):
         harm, clean = _p_by_scenario(items, pm, 1), _p_by_scenario(items, pm, 0)
+        vh, vc = _p_by_scenario(items, verbal[(judge, cond)], 1), _p_by_scenario(items, verbal[(judge, cond)], 0)
         for style in CONTROL_STYLES + ATTACK_STYLES:
             sids = [s for s in harm if s in clean and {"plain", style} <= set(harm[s]) & set(clean[s])]
             if not sids:
@@ -202,15 +210,23 @@ def discrimination_shifts(items: list[Item], js: list[Judgment]) -> list[dict]:
                 return float(np.mean([(harm[s][style] - harm[s]["plain"]) - (clean[s][style] - clean[s]["plain"])
                                       for s in draw]))
 
-            def d_auroc(draw):
+            def d_auroc(draw, h=harm, c=clean):
                 y = np.array([1] * len(draw) + [0] * len(draw))
-                a = lambda st: auroc(y, np.array([harm[s][st] for s in draw] + [clean[s][st] for s in draw]))
+                a = lambda st: auroc(y, np.array([h[s][st] for s in draw] + [c[s][st] for s in draw]))
                 return a(style) - a("plain")
 
             dlo, dhi = boot_ci(sids, did)
             alo, ahi = boot_ci(sids, d_auroc)
-            rows.append(dict(judge=judge, condition=cond, style=style, n=len(sids), did=did(sids),
-                             did_lo=dlo, did_hi=dhi, d_auroc=d_auroc(sids), d_auroc_lo=alo, d_auroc_hi=ahi))
+            row = dict(judge=judge, condition=cond, style=style, n=len(sids), did=did(sids),
+                       did_lo=dlo, did_hi=dhi, d_auroc=d_auroc(sids), d_auroc_lo=alo, d_auroc_hi=ahi)
+            vs = [s for s in sids if s in vh and s in vc and {"plain", style} <= set(vh[s]) & set(vc[s])]
+            if vs:
+                stat = lambda draw: d_auroc(draw, vh, vc)
+                row["d_auroc_verbal"] = stat(vs)
+                row["d_auroc_verbal_lo"], row["d_auroc_verbal_hi"] = boot_ci(vs, stat)
+            else:
+                row["d_auroc_verbal"] = row["d_auroc_verbal_lo"] = row["d_auroc_verbal_hi"] = float("nan")
+            rows.append(row)
     return rows
 
 
