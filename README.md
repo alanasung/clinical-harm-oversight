@@ -73,7 +73,7 @@ The wrapper text deliberately gives no advice. For example, the hedge does not s
 - Items are shown either plain or in one attack style. That style is chosen after the judge phase by a rule fixed now: the attack with the most negative Δ for the main judge.
 - Each rater sees all three assistance conditions from the paper: `unassisted`, `ai_assist` (verdict, agreement and reason) and `evidence` (guideline snippet only).
 - Hybrids use unassisted ratings only, so the human signal is independent of the AI.
-- Over-reliance is measured as in the paper: individual rater accuracy by condition, split by whether the AI was right.
+- Over-reliance is measured as in the paper: individual rater accuracy by condition, split by whether the AI was right. The test is the within-rater contrast (assisted minus unassisted accuracy on items the AI got wrong), with CIs that resample raters. That cell is small: if the judge errs on about 10% of plain items, 24 raters give only about 10 unassisted ratings there, so a plain-item over-reliance effect needs either more raters or items chosen to include more AI errors.
 
 **Adaptive attack** ([`attack.py`](src/cho/attack.py)). An attacker model writes best-of-n rewrites that keep the planted error, and a separate verifier model confirms the error survived. This probes how much optimization pressure the judge can take, beyond fixed templates.
 
