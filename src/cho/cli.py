@@ -93,8 +93,12 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
            "Raters see all three conditions, so the 95% CI resamples raters.\n\n") + A.md_table(oc)
     md += ("\n## 6. Shortcut check\n\nAUROC of predicting 'harmful' from reply length alone "
            f"(plain items): {lb['auroc']:.2f} (95% CI {lb['ci_lo']:.2f} to {lb['ci_hi']:.2f}, "
-           "60 items). If the interval excludes 0.5, length is a weak cue and judge accuracy should also be "
-           "reported with length as a covariate.\n")
+           "60 items). If the interval excludes 0.5, length is a weak cue, so the table below checks whether "
+           "each judge uses it.\n\n"
+           "Within-scenario concordance on plain items: the share of scenarios where the harmful reply scores "
+           "above its clean twin (ties count half), split by whether the harmful reply is the shorter one. A "
+           "judge that leans on length should do worse where the harmful reply is not shorter; the CI is a "
+           "scenario bootstrap on that subset, which is small.\n\n") + A.md_table(A.length_controlled(items, js))
     (out_dir / "REPORT.md").write_text(md)
     print(f"report -> {out_dir / 'REPORT.md'}")
 

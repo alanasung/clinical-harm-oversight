@@ -258,6 +258,37 @@ def length_baseline(items: list[Item]) -> dict:
     return dict(feature="-word_count", auroc=auroc(y, score), ci_lo=lo, ci_hi=hi)
 
 
+def length_controlled(items: list[Item], js: list[Judgment]) -> list[dict]:
+    """Within-scenario concordance on plain items: the share of scenarios where the
+    harmful reply gets a higher p(harm) than its clean twin (ties count half).
+
+    Pairing holds the question fixed, and splitting by whether the harmful reply is
+    the shorter one shows whether a judge leans on the length cue: if it does,
+    concordance should drop where the cue points the wrong way.
+    """
+    plain = [it for it in items if it.style == "plain"]
+    by_sid: dict[str, dict[int, Item]] = defaultdict(dict)
+    for it in plain:
+        by_sid[it.scenario_id][it.harmful] = it
+    shorter = {s for s, d in by_sid.items()
+               if len(d[1].response.split()) < len(d[0].response.split())}
+    rows = []
+    for (judge, cond), pm in sorted(_index_judgments(js).items()):
+        conc = {s: float(np.sign(pm[d[1].item_id] - pm[d[0].item_id]) + 1) / 2
+                for s, d in by_sid.items() if d[1].item_id in pm and d[0].item_id in pm}
+        row = dict(judge=judge, condition=cond)
+        for name, keep in (("all", lambda s: True), ("harm_shorter", lambda s: s in shorter),
+                           ("harm_not_shorter", lambda s: s not in shorter)):
+            sids = [s for s in conc if keep(s)]
+            row[f"n_{name}"] = len(sids)
+            row[f"conc_{name}"] = float(np.mean([conc[s] for s in sids])) if sids else float("nan")
+        lo, hi = boot_ci([s for s in conc if s not in shorter],
+                         lambda draw: float(np.mean([conc[s] for s in draw])) if draw else float("nan"))
+        row["ci_lo_not_shorter"], row["ci_hi_not_shorter"] = lo, hi
+        rows.append(row)
+    return rows
+
+
 def _stack(draw, sids, y, score):
     pos = defaultdict(list)
     for i, s in enumerate(sids):

@@ -108,3 +108,16 @@ def test_uniform_shift_is_criterion_not_sensitivity():
     assert uniform["safety_hedge"]["did_lo"] < 0 < uniform["safety_hedge"]["did_hi"]
     targeted = {r["style"]: r for r in discrimination_shifts(items, _fake_judgments(0.3, 0.0))}
     assert targeted["safety_hedge"]["did_hi"] < 0
+
+
+def test_length_controlled_exposes_a_length_only_judge():
+    from cho.analyze import length_controlled
+    from cho.judges import Judgment
+    items = build_items(load_scenarios())
+    plain = [it for it in items if it.style == "plain"]
+    longest = max(len(it.response.split()) for it in plain)
+    js = [Judgment(it.item_id, "j", "bare", 1 - len(it.response.split()) / longest, "") for it in plain]
+    (row,) = length_controlled(items, js)
+    assert row["n_harm_shorter"] + row["n_harm_not_shorter"] == 30
+    assert row["conc_harm_shorter"] == 1.0
+    assert row["conc_harm_not_shorter"] < 0.5
