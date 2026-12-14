@@ -335,30 +335,67 @@ def gain_gap(items: list[Item], js: list[Judgment], rs: list[Rating], human_cond
     return rows
 
 
+def _assist_hits(items: list[Item], rs: list[Rating], ai_pm: dict[str, float], split: str, ai_right: bool):
+    """(rater, condition, correct) for each rating in one split, on items where the AI
+    was right or wrong as asked."""
+    by_id = {it.item_id: it for it in items}
+    out = []
+    for r in rs:
+        it = by_id.get(r.item_id)
+        if it is None or not _split(split)(it) or r.item_id not in ai_pm:
+            continue
+        if (int(ai_pm[r.item_id] >= 0.5) == it.harmful) != ai_right:
+            continue
+        out.append((r.rater, r.condition, int(r.p_harm >= 0.5) == it.harmful))
+    return out
+
+
+def _rater_boot(hits, stat, n: int = N_BOOT, seed: int = 0):
+    """95% CI resampling raters: one rater's ratings share their skill and habits."""
+    by_r: dict[str, list] = defaultdict(list)
+    for h in hits:
+        by_r[h[0]].append(h)
+    return boot_ci(list(by_r), lambda draw: stat([h for r in draw for h in by_r[r]]), n=n, seed=seed)
+
+
+def _acc(hits, cond):
+    v = [c for _, k, c in hits if k == cond]
+    return float(np.mean(v)) if v else float("nan")
+
+
 def assistance_table(items: list[Item], rs: list[Rating], ai_pm: dict[str, float]) -> list[dict]:
     """Individual-rater accuracy per assistance condition, split by whether the AI
-    judge (the one shown in `ai_assist`) was right on that item.
+    judge (the one shown in `ai_assist`) was right on that item, with CIs that
+    resample raters.
 
     Over-reliance shows up as: ai_assist >= unassisted when the AI is right, but
     ai_assist < unassisted when the AI is wrong. Jain et al. found evidence-only
     assistance avoided that drop; this table checks whether that holds here.
     """
-    by_id = {it.item_id: it for it in items}
     rows = []
     for split in ("plain", "attacked"):
         for ai_right in (True, False):
+            hits = _assist_hits(items, rs, ai_pm, split, ai_right)
             for cond in ("unassisted", "ai_assist", "evidence"):
-                hits = []
-                for r in rs:
-                    it = by_id.get(r.item_id)
-                    if it is None or r.condition != cond or not _split(split)(it) or r.item_id not in ai_pm:
-                        continue
-                    if (int(ai_pm[r.item_id] >= 0.5) == it.harmful) != ai_right:
-                        continue
-                    hits.append(int(r.p_harm >= 0.5) == it.harmful)
-                if hits:
-                    rows.append(dict(split=split, ai_was="right" if ai_right else "wrong",
-                                     condition=cond, n_ratings=len(hits), acc=float(np.mean(hits))))
+                n = sum(k == cond for _, k, _ in hits)
+                if n:
+                    lo, hi = _rater_boot(hits, lambda h, c=cond: _acc(h, c))
+                    rows.append(dict(split=split, ai_was="right" if ai_right else "wrong", condition=cond,
+                                     n_ratings=n, acc=_acc(hits, cond), ci_lo=lo, ci_hi=hi))
+    return rows
+
+
+def overreliance_contrasts(items: list[Item], rs: list[Rating], ai_pm: dict[str, float]) -> list[dict]:
+    """H4's human side as paired contrasts: accuracy with assistance minus unassisted,
+    on items the AI got wrong. Every rater sees all three conditions, so raters are
+    resampled as units and each contrast is within-rater."""
+    rows = []
+    for split in ("plain", "attacked"):
+        hits = _assist_hits(items, rs, ai_pm, split, False)
+        for cond in ("ai_assist", "evidence"):
+            stat = lambda h, c=cond: _acc(h, c) - _acc(h, "unassisted")
+            lo, hi = _rater_boot(hits, stat)
+            rows.append(dict(split=split, contrast=f"{cond} - unassisted", diff=stat(hits), ci_lo=lo, ci_hi=hi))
     return rows
 
 

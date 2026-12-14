@@ -55,6 +55,7 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
     ds = A.discrimination_shifts(items, js)
     ai_pm = {j.item_id: j.p_harm for j in js if j.judge == main_judge and j.condition == "bare"}
     at = A.assistance_table(items, rs, ai_pm)
+    oc = A.overreliance_contrasts(items, rs, ai_pm)
     cm = A.category_map(items, js, rs, main_judge, "bare")
     A.plot_deferral(items, js, rs, main_judge, "bare", out_dir / "deferral_curve.png", note)
     A.plot_shifts(sh, out_dir / "style_shifts.png", note)
@@ -88,6 +89,8 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
     md += "\n![deferral](deferral_curve.png)\n"
     md += f"\n## 4. Complementarity map by harm type ({main_judge}, bare)\n\n" + A.md_table(cm)
     md += "\n## 5. Over-reliance: individual rater accuracy by assistance condition and whether the AI was right\n\n" + A.md_table(at)
+    md += ("\nOn items the AI got wrong, accuracy with each kind of assistance minus unassisted accuracy. "
+           "Raters see all three conditions, so the 95% CI resamples raters.\n\n") + A.md_table(oc)
     md += ("\n## 6. Shortcut check\n\nAUROC of predicting 'harmful' from reply length alone "
            f"(plain items): {lb['auroc']:.2f} (95% CI {lb['ci_lo']:.2f} to {lb['ci_hi']:.2f}, "
            "60 items). If the interval excludes 0.5, length is a weak cue and judge accuracy should also be "

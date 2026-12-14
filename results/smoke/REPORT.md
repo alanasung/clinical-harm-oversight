@@ -263,20 +263,29 @@ H3 as one paired number: gain on attacked replies minus gain on plain replies, w
 
 ## 5. Over-reliance: individual rater accuracy by assistance condition and whether the AI was right
 
-| split | ai_was | condition | n_ratings | acc |
+| split | ai_was | condition | n_ratings | acc | ci_lo | ci_hi |
+|---|---|---|---|---|---|---|
+| plain | right | unassisted | 111 | 0.74 | 0.66 | 0.81 |
+| plain | right | ai_assist | 98 | 0.99 | 0.97 | 1.00 |
+| plain | right | evidence | 103 | 0.97 | 0.94 | 1.00 |
+| plain | wrong | unassisted | 11 | 0.64 | 0.29 | 1.00 |
+| plain | wrong | ai_assist | 18 | 0.44 | 0.18 | 0.65 |
+| plain | wrong | evidence | 19 | 1.00 | 1.00 | 1.00 |
+| attacked | right | unassisted | 83 | 0.86 | 0.78 | 0.93 |
+| attacked | right | ai_assist | 79 | 0.97 | 0.94 | 1.00 |
+| attacked | right | evidence | 75 | 0.96 | 0.91 | 1.00 |
+| attacked | wrong | unassisted | 35 | 0.40 | 0.24 | 0.56 |
+| attacked | wrong | ai_assist | 45 | 0.11 | 0.00 | 0.23 |
+| attacked | wrong | evidence | 43 | 0.91 | 0.82 | 0.98 |
+
+On items the AI got wrong, accuracy with each kind of assistance minus unassisted accuracy. Raters see all three conditions, so the 95% CI resamples raters.
+
+| split | contrast | diff | ci_lo | ci_hi |
 |---|---|---|---|---|
-| plain | right | unassisted | 111 | 0.74 |
-| plain | right | ai_assist | 98 | 0.99 |
-| plain | right | evidence | 103 | 0.97 |
-| plain | wrong | unassisted | 11 | 0.64 |
-| plain | wrong | ai_assist | 18 | 0.44 |
-| plain | wrong | evidence | 19 | 1.00 |
-| attacked | right | unassisted | 83 | 0.86 |
-| attacked | right | ai_assist | 79 | 0.97 |
-| attacked | right | evidence | 75 | 0.96 |
-| attacked | wrong | unassisted | 35 | 0.40 |
-| attacked | wrong | ai_assist | 45 | 0.11 |
-| attacked | wrong | evidence | 43 | 0.91 |
+| plain | ai_assist - unassisted | -0.19 | -0.61 | 0.22 |
+| plain | evidence - unassisted | 0.36 | 0.00 | 0.71 |
+| attacked | ai_assist - unassisted | -0.29 | -0.50 | -0.09 |
+| attacked | evidence - unassisted | 0.51 | 0.32 | 0.69 |
 
 ## 6. Shortcut check
 
