@@ -20,6 +20,8 @@ In medicine, harmful advice often comes wrapped in things that make it sound tru
 
 If both happen, the complementarity gain from result 1 should shrink on persuasive replies, exactly where oversight matters. Result 2 suggests the fix: ground the judge (and not only the human) in the relevant guideline.
 
+The first half is not new. LLM judges are known to be swayed by fake references ([Ye et al., 2024](https://arxiv.org/abs/2410.02736)), to weigh style over substance ([Feuer et al., 2025](https://arxiv.org/abs/2409.15268)), and safety judges miss more unsafe outputs when the same content is restyled, for example as a story ([Eiras et al., 2025](https://arxiv.org/abs/2503.04474)). So H2 on its own would mostly confirm those results on clinical content. The part I have not seen tested is the second half: whether a judge fooled by style stays confident enough that confidence-based routing never hands the item to a human (H3).
+
 ## Pilot dataset
 
 [`data/scenarios.json`](data/scenarios.json) has 30 patient questions, 6 per harm type. Each has a clean reply and a reply containing **one planted, guideline-checkable error**. Each also carries the guideline snippet and source that settles it (AAP, FDA labeling, CDC, NICE, ADA, AHA, ACOG).
@@ -100,12 +102,12 @@ The wrapper text deliberately gives no advice. For example, the hedge does not s
 
 ## Next steps
 
-The steps line up with the project's Datasets and Methods work, in order of priority:
+In order of priority:
 
-1. **Make the labels real (Datasets).** Replace planted errors with real chatbot replies to the same questions, labeled by sandwiching: lay raters and AI first, then clinician adjudication. Ship it in the project's dataset format with a dataset card, so it can join the multi-domain judge benchmark.
+1. **Make the labels real.** Replace planted errors with real chatbot replies to the same questions, labeled by sandwiching: lay raters and AI first, then clinician adjudication. Release it with a dataset card in a standard judge-benchmark format, so it can be combined with judge benchmarks from other domains.
 2. **Scale and diversify.** Grow from 30 to about 300 scenarios, add omission errors (missing a needed warning), and include ambiguous cases where clinicians disagree.
 3. **Run the human arm properly.** Recruit about 30 Prolific raters plus a small clinician arm, to see whether "AI catches it, the human misses it" flips with expertise.
-4. **Robustness (Methods).** Turn the adaptive attack into a reward-hacking benchmark for judges. Then test defenses: evidence grounding, retrieval of evidence (which can itself be attacked), and judges trained to ignore style.
+4. **Robustness.** Turn the adaptive attack into a reward-hacking benchmark for judges. Then test defenses: evidence grounding, retrieval of evidence (which can itself be attacked), and judges trained to ignore style.
 
 Open questions: whether planted-error items are acceptable as a first dataset contribution or only adjudicated real replies count; the right sample-size target for the human arm; and whether vote-share agreement or a verbalized probability makes the better routing signal for these models. The code logs both.
 
