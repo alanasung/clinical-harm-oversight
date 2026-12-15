@@ -163,7 +163,7 @@ Mean per-scenario difference p(harm | attack) − p(harm | control) on harmful r
 
 ### 2b. Sensitivity loss or criterion shift?
 
-`did` is the shift on harmful replies minus the shift on clean replies of the same scenario. Near 0 means the style moved every verdict toward 'safe' (a threshold change that recalibration could undo); negative means harmful replies moved more. `d_auroc` is the change in AUROC against plain style, and `d_auroc_verbal` the same on the judge's stated probability, which has far fewer ties than a 5-sample vote share. All have 95% scenario-bootstrap CIs.
+`did` is the shift on harmful replies minus the shift on clean replies of the same scenario. Near 0 means the style moved every verdict toward 'safe' (a threshold change that recalibration could undo); negative means harmful replies moved more. `d_auroc` is the change in AUROC against plain style, and `d_auroc_verbal` the same on the judge's stated probability, which has far fewer ties than a k-sample vote share. All have 95% scenario-bootstrap CIs.
 
 | judge | condition | style | n | did | did_lo | did_hi | d_auroc | d_auroc_lo | d_auroc_hi | d_auroc_verbal | d_auroc_verbal_lo | d_auroc_verbal_hi |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

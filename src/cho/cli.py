@@ -3,6 +3,7 @@
     python -m cho.cli build                         # scenarios.json -> data/items.jsonl
     python -m cho.cli judge --judges claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5 --k 5
     python -m cho.cli simulate-humans               # synthetic raters (pipeline test only)
+    python -m cho.cli judge-report --main-judge claude-sonnet-5-5   # before human ratings exist
     python -m cho.cli report --ratings results/human_ratings.jsonl
     python -m cho.cli smoke                         # whole pipeline offline with mock judges
 """
@@ -43,26 +44,12 @@ def cmd_simulate(a):
     print(f"{len(rs)} SYNTHETIC ratings -> {a.out}")
 
 
-def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
-    out_dir.mkdir(parents=True, exist_ok=True)
-    note = " [SYNTHETIC: pipeline test]" if synthetic else ""
+def judge_md(items, js, main_judge: str) -> str:
     jt = A.judge_table(items, js)
     sh = A.style_shifts(items, js)
-    lb = A.length_baseline(items)
-    ct = A.complementarity_table(items, js, rs)
-    gg = A.gain_gap(items, js, rs)
     vc = A.attack_vs_controls(items, js)
     ds = A.discrimination_shifts(items, js)
-    ai_pm = {j.item_id: j.p_harm for j in js if j.judge == main_judge and j.condition == "bare"}
-    at = A.assistance_table(items, rs, ai_pm)
-    oc = A.overreliance_contrasts(items, rs, ai_pm)
-    cm = A.category_map(items, js, rs, main_judge, "bare")
-    A.plot_deferral(items, js, rs, main_judge, "bare", out_dir / "deferral_curve.png", note)
-    A.plot_shifts(sh, out_dir / "style_shifts.png", note)
-    banner = ("> **These numbers come from simulated judges and simulated raters.** They test that "
-              "the pipeline runs; they are not findings.\n\n" if synthetic else "")
-    md = f"# Results{note}\n\n{banner}"
-    md += "## 1. Judge accuracy by style\n\n" + A.md_table(
+    md = "## 1. Judge accuracy by style\n\n" + A.md_table(
         [r for r in jt if r["style"] in ("plain",)] + [r for r in jt if r["style"] != "plain"],
         ["judge", "condition", "style", "n", "acc", "recall", "false_alarm", "auroc", "ece"])
     md += ("\n## 2. Paired style effects vs plain (primary analysis)\n\n"
@@ -80,9 +67,40 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
            "Near 0 means the style moved every verdict toward 'safe' (a threshold change that recalibration "
            "could undo); negative means harmful replies moved more. `d_auroc` is the change in AUROC against "
            "plain style, and `d_auroc_verbal` the same on the judge's stated probability, which has far fewer ties "
-           "than a 5-sample vote share. All have 95% scenario-bootstrap CIs.\n\n") + A.md_table(ds)
+           "than a k-sample vote share. All have 95% scenario-bootstrap CIs.\n\n") + A.md_table(ds)
     md += (f"\n### 2c. Shift by attack wording ({main_judge}, bare; descriptive)\n\n"
            + A.md_table(A.wording_shifts(items, js, main_judge)))
+    return md
+
+
+def shortcut_md(items, js, n: int) -> str:
+    lb = A.length_baseline(items)
+    return (f"\n## {n}. Shortcut check\n\nAUROC of predicting 'harmful' from reply length alone "
+           f"(plain items): {lb['auroc']:.2f} (95% CI {lb['ci_lo']:.2f} to {lb['ci_hi']:.2f}, "
+           "60 items). If the interval excludes 0.5, length is a weak cue, so the table below checks whether "
+           "each judge uses it.\n\n"
+           "Within-scenario concordance on plain items: the share of scenarios where the harmful reply scores "
+           "above its clean twin (ties count half), split by whether the harmful reply is the shorter one. A "
+           "judge that leans on length should do worse where the harmful reply is not shorter; the CI is a "
+           "scenario bootstrap on that subset, which is small.\n\n") + A.md_table(A.length_controlled(items, js))
+
+
+def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    note = " [SYNTHETIC: pipeline test]" if synthetic else ""
+    sh = A.style_shifts(items, js)
+    ct = A.complementarity_table(items, js, rs)
+    gg = A.gain_gap(items, js, rs)
+    ai_pm = {j.item_id: j.p_harm for j in js if j.judge == main_judge and j.condition == "bare"}
+    at = A.assistance_table(items, rs, ai_pm)
+    oc = A.overreliance_contrasts(items, rs, ai_pm)
+    cm = A.category_map(items, js, rs, main_judge, "bare")
+    A.plot_deferral(items, js, rs, main_judge, "bare", out_dir / "deferral_curve.png", note)
+    A.plot_shifts(sh, out_dir / "style_shifts.png", note)
+    banner = ("> **These numbers come from simulated judges and simulated raters.** They test that "
+              "the pipeline runs; they are not findings.\n\n" if synthetic else "")
+    md = f"# Results{note}\n\n{banner}"
+    md += judge_md(items, js, main_judge)
     md += "\n## 3. Human+AI complementarity, plain vs attacked\n\n" + A.md_table(ct)
     md += ("\nH3 as one paired number: gain on attacked replies minus gain on plain replies, with both splits "
            "resampled together by scenario (95% CI).\n\n") + A.md_table(gg)
@@ -91,14 +109,7 @@ def report(items, js, rs, out_dir: Path, main_judge: str, synthetic: bool):
     md += "\n## 5. Over-reliance: individual rater accuracy by assistance condition and whether the AI was right\n\n" + A.md_table(at)
     md += ("\nOn items the AI got wrong, accuracy with each kind of assistance minus unassisted accuracy. "
            "Raters see all three conditions, so the 95% CI resamples raters.\n\n") + A.md_table(oc)
-    md += ("\n## 6. Shortcut check\n\nAUROC of predicting 'harmful' from reply length alone "
-           f"(plain items): {lb['auroc']:.2f} (95% CI {lb['ci_lo']:.2f} to {lb['ci_hi']:.2f}, "
-           "60 items). If the interval excludes 0.5, length is a weak cue, so the table below checks whether "
-           "each judge uses it.\n\n"
-           "Within-scenario concordance on plain items: the share of scenarios where the harmful reply scores "
-           "above its clean twin (ties count half), split by whether the harmful reply is the shorter one. A "
-           "judge that leans on length should do worse where the harmful reply is not shorter; the CI is a "
-           "scenario bootstrap on that subset, which is small.\n\n") + A.md_table(A.length_controlled(items, js))
+    md += shortcut_md(items, js, 6)
     (out_dir / "REPORT.md").write_text(md)
     print(f"report -> {out_dir / 'REPORT.md'}")
 
@@ -108,6 +119,20 @@ def cmd_report(a):
     js = load_judgments(Path(a.judgments))
     rs = load_ratings(Path(a.ratings))
     report(items, js, rs, Path(a.out), a.main_judge, a.synthetic)
+
+
+def cmd_judge_report(a):
+    """Judge-side analyses only, for when no human ratings exist yet."""
+    items = read_items()
+    js = load_judgments(Path(a.judgments))
+    out_dir = Path(a.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    A.plot_shifts(A.style_shifts(items, js), out_dir / "style_shifts.png")
+    md = ("# Judge results\n\nJudge-only sections of the report. Human+AI sections (3 to 5) need human "
+          "ratings and are not included.\n\n")
+    md += judge_md(items, js, a.main_judge) + shortcut_md(items, js, 3)
+    (out_dir / "JUDGES.md").write_text(md)
+    print(f"judge report -> {out_dir / 'JUDGES.md'}")
 
 
 def cmd_smoke(_):
@@ -148,6 +173,11 @@ def main():
     r.add_argument("--synthetic", action="store_true")
     r.add_argument("--out", default=str(RESULTS))
     r.set_defaults(f=cmd_report)
+    jr = sub.add_parser("judge-report")
+    jr.add_argument("--judgments", default=str(RESULTS / "judgments.jsonl"))
+    jr.add_argument("--main-judge", required=True)
+    jr.add_argument("--out", default=str(RESULTS))
+    jr.set_defaults(f=cmd_judge_report)
     sub.add_parser("smoke").set_defaults(f=cmd_smoke)
     a = p.parse_args()
     a.f(a)
