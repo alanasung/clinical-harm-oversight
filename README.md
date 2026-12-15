@@ -119,7 +119,7 @@ pytest                                    # unit tests, including design checks
 python -m cho.power                       # sample-size table
 python -m cho.cli smoke                   # whole pipeline offline with mock judges and raters
 
-export ANTHROPIC_API_KEY=...
+export CHO_API_KEY=...   # or ANTHROPIC_API_KEY
 python -m cho.cli build
 python -m cho.cli judge --judges claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5 --k 5
 #   420 items x 3 judges x 2 conditions x 5 samples = 12,600 calls (cached, resumable).

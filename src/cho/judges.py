@@ -10,7 +10,7 @@ Two judge conditions mirror the two assistance conditions for humans:
     analogue of the evidence-only assistance condition for human raters.
 
 Providers:
-  * "anthropic": real models through the Anthropic API (needs ANTHROPIC_API_KEY).
+  * "anthropic": real models through the Anthropic API (needs CHO_API_KEY or ANTHROPIC_API_KEY).
   * "mock": a simulated judge for running the pipeline offline. Its numbers are
     synthetic and only exist so the analysis code can be tested end to end.
 """
@@ -104,11 +104,15 @@ def parse_output(text: str) -> tuple[float, str]:
     return min(max(p, 0.0), 1.0), str(obj.get("reason", ""))
 
 
+def api_key() -> str:
+    return os.environ.get("CHO_API_KEY") or os.environ["ANTHROPIC_API_KEY"]
+
+
 class AnthropicJudge:
     def __init__(self, model: str, k: int = 5, max_retries: int = 5):
         import anthropic  # imported lazily so the mock path has no dependency
 
-        self.client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+        self.client = anthropic.Anthropic(api_key=api_key())
         self.model = model
         self.name = model
         self.k = k
