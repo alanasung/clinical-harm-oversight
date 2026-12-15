@@ -123,8 +123,10 @@ class AnthropicJudge:
             try:
                 msg = self.client.messages.create(
                     model=self.model,
-                    max_tokens=300,
-                    temperature=1.0,
+                    # Current models reject a temperature argument and sample at 1.0 by default. Thinking
+                    # cannot be turned off on all three, so it runs at low effort with room to finish.
+                    max_tokens=2000,
+                    output_config={"effort": "low"},
                     system=JUDGE_SYSTEM,
                     messages=[{"role": "user", "content": prompt}],
                 )
