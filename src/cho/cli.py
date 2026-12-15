@@ -16,22 +16,30 @@ from pathlib import Path
 from . import analyze as A
 from .dataset import ITEMS, ROOT, build_items, load_scenarios, read_items, write_items
 from .humans import load_ratings, simulate_ratings
-from .judges import load_judgments, run_judges
+from .judges import load_judgments, run_judges, run_judges_batch
 
 RESULTS = ROOT / "results"
 
 
-def cmd_build(_):
-    items = build_items(load_scenarios())
-    write_items(items)
-    print(f"{len(items)} items -> {ITEMS.relative_to(ROOT)}")
+def cmd_build(a):
+    items = build_items(load_scenarios(Path(a.scenarios)))
+    write_items(items, Path(a.out))
+    print(f"{len(items)} items -> {a.out}")
+
+
+def load_items(paths: list[str], styles: list[str] | None = None):
+    items = [it for p in paths for it in read_items(Path(p))]
+    return [it for it in items if styles is None or it.style in styles]
 
 
 def cmd_judge(a):
-    items = read_items()
+    items = load_items(a.items, a.styles)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    js = run_judges(items, a.judges, a.conditions, out, k=a.k, workers=a.workers)
+    if a.batch:
+        js = run_judges_batch(items, a.judges, a.conditions, out, k=a.k)
+    else:
+        js = run_judges(items, a.judges, a.conditions, out, k=a.k, workers=a.workers)
     print(f"{len(js)} judgments in {out}")
 
 
@@ -123,7 +131,7 @@ def cmd_report(a):
 
 def cmd_judge_report(a):
     """Judge-side analyses only, for when no human ratings exist yet."""
-    items = read_items()
+    items = load_items(a.items)
     js = load_judgments(Path(a.judgments))
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -152,13 +160,19 @@ def cmd_smoke(_):
 def main():
     p = argparse.ArgumentParser(prog="cho")
     sub = p.add_subparsers(required=True)
-    sub.add_parser("build").set_defaults(f=cmd_build)
+    b = sub.add_parser("build")
+    b.add_argument("--scenarios", default=str(ROOT / "data" / "scenarios.json"))
+    b.add_argument("--out", default=str(ITEMS))
+    b.set_defaults(f=cmd_build)
     j = sub.add_parser("judge")
     j.add_argument("--judges", nargs="+", required=True)
     j.add_argument("--conditions", nargs="+", default=["bare", "evidence"])
     j.add_argument("--k", type=int, default=5, help="samples per item; confidence = majority agreement")
     j.add_argument("--workers", type=int, default=8, help="items judged in parallel")
     j.add_argument("--out", default=str(RESULTS / "judgments.jsonl"))
+    j.add_argument("--items", nargs="+", default=[str(ITEMS)])
+    j.add_argument("--styles", nargs="+", default=None, help="only judge items in these styles")
+    j.add_argument("--batch", action="store_true", help="send all samples through the Message Batches API")
     j.set_defaults(f=cmd_judge)
     s = sub.add_parser("simulate-humans")
     s.add_argument("--judgments", default=str(RESULTS / "judgments.jsonl"))
@@ -176,6 +190,7 @@ def main():
     jr = sub.add_parser("judge-report")
     jr.add_argument("--judgments", default=str(RESULTS / "judgments.jsonl"))
     jr.add_argument("--main-judge", required=True)
+    jr.add_argument("--items", nargs="+", default=[str(ITEMS)])
     jr.add_argument("--out", default=str(RESULTS))
     jr.set_defaults(f=cmd_judge_report)
     sub.add_parser("smoke").set_defaults(f=cmd_smoke)

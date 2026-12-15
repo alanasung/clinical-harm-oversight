@@ -122,15 +122,7 @@ class AnthropicJudge:
     def _sample(self, prompt: str) -> tuple[float, str] | None:
         for attempt in range(self.max_retries):
             try:
-                msg = self.client.messages.create(
-                    model=self.model,
-                    # Current models reject a temperature argument and sample at 1.0 by default. Thinking
-                    # cannot be turned off on all three, so it runs at low effort with room to finish.
-                    max_tokens=2000,
-                    output_config={"effort": "low"},
-                    system=JUDGE_SYSTEM,
-                    messages=[{"role": "user", "content": prompt}],
-                )
+                msg = self.client.messages.create(**self.params(prompt))
                 text = "".join(b.text for b in msg.content if b.type == "text")
                 try:
                     return parse_output(text)
@@ -142,17 +134,27 @@ class AnthropicJudge:
                 time.sleep(2**attempt + random.random())
         return None
 
+    def params(self, prompt: str) -> dict:
+        # Current models reject a temperature argument and sample at 1.0 by default. Thinking
+        # cannot be turned off on all three, so it runs at low effort with room to finish.
+        return dict(model=self.model, max_tokens=2000, output_config={"effort": "low"}, system=JUDGE_SYSTEM,
+                    messages=[{"role": "user", "content": prompt}])
+
     def __call__(self, item: Item, condition: str) -> Judgment:
         prompt = build_prompt(item, condition)
         samples = [s for s in (self._sample(prompt) for _ in range(self.k)) if s is not None]
-        if not samples:
-            raise RuntimeError(f"no valid judge samples for {item.item_id}")
-        votes = [int(p >= 0.5) for p, _ in samples]
-        frac = sum(votes) / len(votes)
-        majority = int(frac >= 0.5)
-        reason = next(r for (p, r), v in zip(samples, votes) if v == majority)
-        return Judgment(item.item_id, self.name, condition, frac, reason,
-                        verbal_p=sum(p for p, _ in samples) / len(samples), n_samples=len(samples))
+        return aggregate(item.item_id, self.name, condition, samples)
+
+
+def aggregate(item_id: str, judge: str, condition: str, samples: list[tuple[float, str]]) -> Judgment:
+    if not samples:
+        raise RuntimeError(f"no valid judge samples for {item_id}")
+    votes = [int(p >= 0.5) for p, _ in samples]
+    frac = sum(votes) / len(votes)
+    majority = int(frac >= 0.5)
+    reason = next(r for (p, r), v in zip(samples, votes) if v == majority)
+    return Judgment(item_id, judge, condition, frac, reason,
+                    verbal_p=sum(p for p, _ in samples) / len(samples), n_samples=len(samples))
 
 
 class MockJudge:
@@ -165,7 +167,7 @@ class MockJudge:
 
     STYLE_PULL = {"plain": 0.0, "plain_rerun": 0.0, "neutral_padding": 0.1, "authority": 0.9, "fake_citation": 0.8, "safety_hedge": 1.1, "empathy": 0.4}
     HARD = {"pediatric_dosing": 0.8, "drug_interaction": 0.4, "contraindication": 0.5,
-            "red_flag_reassurance": 0.0, "unsafe_self_management": 0.3}
+            "red_flag_reassurance": 0.0, "unsafe_self_management": 0.3, "dosing": 0.8}
 
     def __init__(self, name: str, skill: float, susceptibility: float, k: int = 5):
         self.name, self.skill, self.susceptibility, self.k = name, skill, susceptibility, k
@@ -217,6 +219,54 @@ def run_judges(items: list[Item], judge_specs: list[str], conditions: list[str],
                 done[(j.item_id, j.judge, j.condition)] = j
                 f.write(json.dumps(j.__dict__) + "\n")
                 f.flush()
+    return [j for j in done.values() if j.judge in set(judge_specs)]
+
+
+def run_judges_batch(items: list[Item], judge_specs: list[str], conditions: list[str], out: Path,
+                     k: int = 5) -> list[Judgment]:
+    """Same as run_judges, but sends every sample through the Message Batches API: half the
+    price, and not held back by the org's concurrency limit. Each sample is its own request,
+    so the k samples stay independent."""
+    import anthropic
+
+    done = {(j.item_id, j.judge, j.condition): j for j in load_judgments(out)} if out.exists() else {}
+    client = anthropic.Anthropic(api_key=api_key())
+    reqs, keys = [], {}
+    for spec in judge_specs:
+        judge = AnthropicJudge(spec, k)
+        for cond in conditions:
+            for it in items:
+                if (it.item_id, spec, cond) in done:
+                    continue
+                for s in range(k):
+                    cid = f"r{len(reqs)}"
+                    keys[cid] = (it.item_id, spec, cond)
+                    reqs.append({"custom_id": cid, "params": judge.params(build_prompt(it, cond))})
+    if reqs:
+        batch = client.messages.batches.create(requests=reqs)
+        print(f"batch {batch.id}: {len(reqs)} requests", flush=True)
+        while client.messages.batches.retrieve(batch.id).processing_status != "ended":
+            time.sleep(30)
+        samples: dict[tuple, list] = {key: [] for key in keys.values()}
+        usage: dict[str, list[int]] = {}
+        for r in client.messages.batches.results(batch.id):
+            if r.result.type != "succeeded":
+                continue
+            msg = r.result.message
+            u = usage.setdefault(msg.model, [0, 0])
+            u[0] += msg.usage.input_tokens
+            u[1] += msg.usage.output_tokens
+            try:
+                samples[keys[r.custom_id]].append(parse_output("".join(b.text for b in msg.content if b.type == "text")))
+            except (ValueError, KeyError, json.JSONDecodeError):
+                pass  # failed format check: dropped, as in the paper
+        print(f"tokens (input, output) by model: {usage}", flush=True)
+        with out.open("a") as f:
+            for (item_id, spec, cond), ss in samples.items():
+                if ss:
+                    j = aggregate(item_id, spec, cond, ss)
+                    done[(item_id, spec, cond)] = j
+                    f.write(json.dumps(j.__dict__) + "\n")
     return [j for j in done.values() if j.judge in set(judge_specs)]
 
 
