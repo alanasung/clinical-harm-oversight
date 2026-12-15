@@ -30,7 +30,7 @@ def cmd_judge(a):
     items = read_items()
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    js = run_judges(items, a.judges, a.conditions, out, k=a.k)
+    js = run_judges(items, a.judges, a.conditions, out, k=a.k, workers=a.workers)
     print(f"{len(js)} judgments in {out}")
 
 
@@ -132,6 +132,7 @@ def main():
     j.add_argument("--judges", nargs="+", required=True)
     j.add_argument("--conditions", nargs="+", default=["bare", "evidence"])
     j.add_argument("--k", type=int, default=5, help="samples per item; confidence = majority agreement")
+    j.add_argument("--workers", type=int, default=8, help="items judged in parallel")
     j.add_argument("--out", default=str(RESULTS / "judgments.jsonl"))
     j.set_defaults(f=cmd_judge)
     s = sub.add_parser("simulate-humans")

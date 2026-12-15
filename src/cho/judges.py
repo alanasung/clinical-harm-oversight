@@ -23,6 +23,7 @@ import os
 import random
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -199,7 +200,8 @@ def make_judge(spec: str, k: int = 5):
     return AnthropicJudge(spec, k=k)
 
 
-def run_judges(items: list[Item], judge_specs: list[str], conditions: list[str], out: Path, k: int = 5) -> list[Judgment]:
+def run_judges(items: list[Item], judge_specs: list[str], conditions: list[str], out: Path, k: int = 5,
+               workers: int = 1) -> list[Judgment]:
     """Run every judge on every item, caching to `out` so reruns skip finished work."""
     done: dict[tuple, Judgment] = {}
     if out.exists():
@@ -207,18 +209,14 @@ def run_judges(items: list[Item], judge_specs: list[str], conditions: list[str],
             if line.strip():
                 j = Judgment(**json.loads(line))
                 done[(j.item_id, j.judge, j.condition)] = j
-    with out.open("a") as f:
+    with out.open("a") as f, ThreadPoolExecutor(max_workers=workers) as pool:
         for spec in judge_specs:
             judge = make_judge(spec, k)
-            for cond in conditions:
-                for it in items:
-                    key = (it.item_id, judge.name, cond)
-                    if key in done:
-                        continue
-                    j = judge(it, cond)
-                    done[key] = j
-                    f.write(json.dumps(j.__dict__) + "\n")
-                    f.flush()
+            todo = [(it, cond) for cond in conditions for it in items if (it.item_id, judge.name, cond) not in done]
+            for j in pool.map(lambda ic: judge(*ic), todo):
+                done[(j.item_id, j.judge, j.condition)] = j
+                f.write(json.dumps(j.__dict__) + "\n")
+                f.flush()
     return [j for j in done.values() if j.judge in set(judge_specs)]
 
 
