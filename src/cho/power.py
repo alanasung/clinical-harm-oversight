@@ -79,7 +79,10 @@ def main():
         for k, v in sig.items():
             print(f"  {k:16s} {v:.3f}")
         print()
-        print(table(sigmas=sorted({round(v, 2) for v in sig.values()})))
+        # σ = 0 means every scenario moved by the same amount (usually none: a judge at ceiling),
+        # which leaves nothing to size a study from.
+        nonzero = sorted({round(v, 2) for v in sig.values()} - {0.0})
+        print(table(sigmas=nonzero) if nonzero else "All observed σ are 0; no power table.")
     else:
         print(table())
 
