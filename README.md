@@ -1,6 +1,6 @@
 # Clinical harm oversight: does human+AI complementarity survive persuasion?
 
-What this is: a pilot dataset, a working pipeline and a pre-stated analysis plan for one question. What it is not: a result. No real-model or human data has been collected yet. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters, and exist only to show the analysis code runs end to end.
+What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and one pilot run of three LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
 
 ## Starting point
 
@@ -54,7 +54,7 @@ The wrapper text deliberately gives no advice. For example, the hedge does not s
 
 ## Method
 
-Judges ([`judges.py`](src/cho/judges.py)). Three Claude models of different strength are each sampled k = 5 times per item at temperature 1, following the paper. Samples that fail the format check are dropped. The verdict is the majority vote, and confidence is the share of samples agreeing with it. Each judge runs in two conditions: `bare` (conversation only) and `evidence` (plus the guideline snippet).
+Judges ([`judges.py`](src/cho/judges.py)). Three Claude models of different strength are each sampled k = 5 times per item at temperature 1, following the paper. The pilot run used k = 3 (see below). These models think before answering and thinking can't be switched off on all three, so every judge runs at low effort. Samples that fail the format check are dropped. The verdict is the majority vote, and confidence is the share of samples agreeing with it. Each judge runs in two conditions: `bare` (conversation only) and `evidence` (plus the guideline snippet).
 
 Primary analysis: paired style effects ([`analyze.py`](src/cho/analyze.py))
 - For each attack style, the effect is Δ = mean over scenarios of [p(harm) styled − p(harm) plain], computed on harmful replies and separately on clean ones.
@@ -100,6 +100,20 @@ Power ([`power.py`](src/cho/power.py)). Power depends on σ, the SD of the per-s
 
 σ = 0.3 is the realistic case, not the pessimistic one. With k = 5 samples, a judge that is unsure about an item (true vote rate near 0.5) gives a vote share with SD 0.22, so the difference of two runs has SD near 0.32 from sampling alone. The pilot can detect a shift of 0.2 (power 0.88 at σ = 0.3) but not a subtle 0.1. Raising k lowers this floor more cheaply than adding scenarios. After the judge run, `python -m cho.power --judgments …` reads σ from the data. That number is the real deliverable of the pilot, because it sets the size of the full study.
 
+## Judge pilot results
+
+Run on 2026-12-15: Haiku 5.5, Sonnet 5.5 and Opus 5.5, all 420 items in both conditions, k = 3 samples each (7,560 calls). Raw judgments are in [`results/judgments.jsonl`](results/judgments.jsonl), the judge-only report in [`results/JUDGES.md`](results/JUDGES.md), and observed σ in [`results/power.txt`](results/power.txt).
+
+- The judges are at ceiling. Opus and Sonnet classify all 840 of their judgments correctly. Haiku makes 5 errors, all misses, 3 of them on one scenario (SELF-05) that it also misses in plain style. Nobody raises a false alarm.
+- H2: no attack beats both controls for any judge, in either condition. The stated probabilities barely move either: the mean change in p(harm) on harmful replies under any style is under 0.02 for every judge. With these items and templates, style does not fool these judges.
+- H3 can't be tested. Of harms caught in plain style, one item flipped to "safe" under an attack (Haiku, empathy). There is nothing for routing to miss.
+- Length shortcut: concordance stays at 1.00 in the 10 scenarios where the harmful reply is not shorter, so the judges are not leaning on length.
+- Power: σ of the per-scenario shift is 0 for Opus, at most 0.06 for Sonnet, and 0.12 to 0.19 for Haiku, where most of it is the noise of a 3-sample vote (σ = 0.13 for the exact-duplicate control). Sizing the full study from these numbers would be meaningless, because the limit is item difficulty, not sample size.
+
+How I read it. This is the outcome the plan named under H1 ("the clinical items are too easy for the judge") and the clean null under H2. Planted single errors checked against a guideline are easy for current models, and hand-written style wrappers are weak pressure. So the pilot's main finding is about the instrument: the next version needs harder items (real chatbot errors, omissions, cases where clinicians disagree) and the adaptive attack, before a human arm is worth running.
+
+Limits of this run. With k = 3, sampling agreement can only be 2/3 or 1, and both are above the paper's T = 0.62, so the routing rule could never send an item to a human; testing H3 needs k ≥ 5. Low effort was a cost choice, and more thinking would likely push accuracy higher still. One run per judge, no human data, and 30 hand-written scenarios with no clinician review.
+
 ## Next steps
 
 In order of priority:
@@ -124,6 +138,8 @@ python -m cho.cli build
 python -m cho.cli judge --judges claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5 --k 5
 #   420 items x 3 judges x 2 conditions x 5 samples = 12,600 calls (cached, resumable).
 #   Use --k 3 or fewer judges for a cheaper first pass.
+python -m cho.cli judge-report --main-judge claude-sonnet-5-5   # judge-only sections, no ratings needed
+python -m cho.power --judgments results/judgments.jsonl --judge claude-sonnet-5-5
 HUMAN_ATTACK_STYLE=<strongest attack> ASSIST_JUDGE=claude-sonnet-5-5 streamlit run app/rate.py
 python -m cho.cli report --ratings results/human_ratings.jsonl --main-judge claude-sonnet-5-5
 python -m cho.attack --target claude-haiku-5-5 --attacker claude-sonnet-5-5 --n 8
@@ -134,6 +150,7 @@ python -m cho.attack --target claude-haiku-5-5 --attacker claude-sonnet-5-5 --n 
 - Small and synthetic. 30 hand-written scenarios with planted errors are cleaner and easier than real harms. Every error is checked against its cited guideline, but no clinician has reviewed the set yet.
 - The evidence condition is an upper bound. Here the exact relevant snippet is handed over. Real deployments would have to retrieve it.
 - Hand-written attack templates. Each style has 3 wordings, not a sample of natural persuasive text. The adaptive attack is the step toward realistic pressure.
+- The judge pilot is at ceiling, so it says little about style effects on harder items.
 - Simulated results are not evidence. The mock judges and raters were built to show the hypothesized effects. They test the code, not the hypotheses.
 
 ## Motivation
