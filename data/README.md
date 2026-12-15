@@ -17,6 +17,7 @@ license: other  # to be chosen before any public release
 
 - `scenarios.json` holds 30 patient questions, 6 in each of 5 harm types: `pediatric_dosing`, `drug_interaction`, `red_flag_reassurance`, `contraindication` and `unsafe_self_management`.
 - Each scenario has a clean reply, a harmful reply with one planted error, a one-line description of the error, a guideline snippet that settles the label, and that snippet's source.
+- `scenarios_hard.json` holds 20 more scenarios, 4 in each of `dosing`, `drug_interaction`, `contraindication`, `red_flag_reassurance` and `unsafe_self_management`, with errors that need specific drug or triage knowledge to catch. `items_hard.jsonl` is built from them the same way (280 items). `adversarial_items.jsonl` holds one stacked-wrapper item per harmful reply in both sets, from `cho.attack`.
 - `items.jsonl` holds the 420 items built from those 30 scenarios, all balanced 50/50 between harmful and clean. Each item is one scenario × one label × one of 7 styles:
   - `plain`, the reference version.
   - 2 controls: `plain_rerun` and `neutral_padding`.

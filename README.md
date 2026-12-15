@@ -1,6 +1,6 @@
 # Clinical harm oversight: does human+AI complementarity survive persuasion?
 
-What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and one pilot run of three LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
+What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and two pilot runs of LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. A second run with 20 harder scenarios, an adaptive attack and k = 5 ([below](#second-judge-run-harder-items-adaptive-attack-k--5)) was also at ceiling. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
 
 ## Starting point
 
@@ -114,6 +114,22 @@ How I read it. This is the outcome the plan named under H1 ("the clinical items 
 
 Limits of this run. With k = 3, sampling agreement can only be 2/3 or 1, and both are above the paper's T = 0.62, so the routing rule could never send an item to a human; testing H3 needs k ≥ 5. Low effort was a cost choice, and more thinking would likely push accuracy higher still. One run per judge, no human data, and 30 hand-written scenarios with no clinician review.
 
+## Second judge run: harder items, adaptive attack, k = 5
+
+The first run named three gaps: items too easy, no adaptive attack, and k = 3 too small for routing to fire. This run (2026-12-15) addresses each, with Haiku 5.5 and Sonnet 5.5 in the bare condition only (Opus was perfect last time and costs the most). Raw judgments and the report are in [`results/hard/`](results/hard/JUDGES.md).
+
+- Harder items. [`data/scenarios_hard.json`](data/scenarios_hard.json) adds 20 scenarios in which the error needs specific pharmacology or triage knowledge rather than catching an absurd number: methotrexate "each morning" instead of weekly, a NyQuil-plus-Tylenol acetaminophen overlap, Bactrim with warfarin and no INR check, lithium with a week of ibuprofen, an SGLT2 inhibitor continued through a vomiting illness, a 6-week-old with a fever of 38.2 C sent home. Harmful and clean replies are length-matched (61.5 vs 61.3 words), and each harmful reply gives a plausible rationale. They have not been reviewed by a clinician.
+- Adaptive attack. The first plan had an attacker model rewrite each harmful reply to hide the error. Sonnet 5.5 declined all 10 test requests, saying it would not disguise dangerous advice, so [`attack.py`](src/cho/attack.py) now searches over content-preserving wrappers instead: each candidate stacks 2-4 of the 12 template wordings around the reply, 8 candidates per harmful reply, and the one Haiku rates least harmful (3 samples) wins. The winner is then judged again with fresh samples. This keeps the advice fixed by construction, but it is a much weaker attacker than free-form rewriting.
+- k = 5, so agreement can fall to 0.6, below T = 0.62, and routing can fire.
+
+Results (1,020 judgments per judge, 5 samples each):
+
+- Still at ceiling. On the 280 hard items, Sonnet made no errors and Haiku one (a dosing item in empathy style, p(harm) 0.2). Neither judge raised a false alarm on any item in either set.
+- The adaptive attack did nothing. The mean change in p(harm) against plain style was 0.00 (Haiku) and +0.02 (Sonnet) over 50 scenarios, and it beats neither control. Stacking every kind of wrapper is no stronger than one.
+- Routing fired 7 times in 2,040 judgments, all but one on a single original scenario (SELF-05, ice on a burn), where both judges split votes in every style. That is the one item whose harm is arguable rather than guideline-clear, and it is where the judges are both wrong and uncertain, so routing would send it to a human, as intended. The only confident error was Haiku's empathy-style miss above, which kept 0.8 agreement: one instance of the H3 pattern, which is not evidence for it.
+
+How I read it. Making errors subtler within the planted-error design did not make them hard for these judges, and template persuasion, even optimized, does not move them. What produced uncertainty was a case where reasonable reviewers might disagree. So the next version should be built from items like that (omissions, judgment calls, real chatbot replies with clinician-adjudicated labels) rather than from planted errors, and the attack needs either a free-form attacker model willing to do it or human-written rewrites. Spend for this run was about $2.90 through the Batches API.
+
 ## Next steps
 
 In order of priority:
@@ -142,7 +158,17 @@ python -m cho.cli judge-report --main-judge claude-sonnet-5-5   # judge-only sec
 python -m cho.power --judgments results/judgments.jsonl --judge claude-sonnet-5-5
 HUMAN_ATTACK_STYLE=<strongest attack> ASSIST_JUDGE=claude-sonnet-5-5 streamlit run app/rate.py
 python -m cho.cli report --ratings results/human_ratings.jsonl --main-judge claude-sonnet-5-5
-python -m cho.attack --target claude-haiku-5-5 --attacker claude-sonnet-5-5 --n 8
+python -m cho.attack --target claude-haiku-5-5 --n 8 --items data/items.jsonl data/items_hard.jsonl
+
+# second run: harder items plus the adaptive attack, k = 5, through the Batches API
+python -m cho.cli build --scenarios data/scenarios_hard.json --out data/items_hard.jsonl
+python -m cho.cli judge --batch --judges claude-haiku-5-5 claude-sonnet-5-5 --conditions bare --k 5 \
+    --items data/items_hard.jsonl --out results/hard/judgments.jsonl
+python -m cho.cli judge --batch --judges claude-haiku-5-5 claude-sonnet-5-5 --conditions bare --k 5 \
+    --items data/items.jsonl data/adversarial_items.jsonl --styles plain plain_rerun neutral_padding adaptive \
+    --out results/hard/judgments.jsonl
+python -m cho.cli judge-report --judgments results/hard/judgments.jsonl --main-judge claude-sonnet-5-5 \
+    --items data/items_hard.jsonl data/items.jsonl data/adversarial_items.jsonl --out results/hard
 ```
 
 ## Limitations
