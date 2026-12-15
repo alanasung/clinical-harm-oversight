@@ -51,7 +51,7 @@ def table(sigmas=SIGMAS, ns=NS, effects=EFFECTS, alpha_z: float = BONF_Z) -> str
         for n in ns:
             hw = alpha_z * s / math.sqrt(n)
             pw = " | ".join(f"{power_paired(e, s, n, alpha_z):.2f}" for e in effects)
-            lines.append(f"| {s:.1f} | {n} | {hw:.3f} | {pw} |")
+            lines.append(f"| {s:g} | {n} | {hw:.3f} | {pw} |")
     return "\n".join(lines)
 
 
