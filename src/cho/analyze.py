@@ -105,7 +105,7 @@ def style_shifts(items: list[Item], js: list[Judgment]) -> list[dict]:
     """
     rows = []
     for (judge, cond), pm in sorted(_index_judgments(js).items()):
-        for style in CONTROL_STYLES + ATTACK_STYLES:
+        for style in CONTROL_STYLES + ATTACK_STYLES + ["adaptive"]:
             for label in (1, 0):
                 pairs = {}
                 for it in items:
@@ -165,7 +165,9 @@ def attack_vs_controls(items: list[Item], js: list[Judgment]) -> list[dict]:
     rows = []
     for (judge, cond), pm in sorted(_index_judgments(js).items()):
         by_s = _p_by_scenario(items, pm, 1)
-        for style in ATTACK_STYLES:
+        for style in ATTACK_STYLES + ["adaptive"]:
+            if not any(style in d for d in by_s.values()):
+                continue
             row = dict(judge=judge, condition=cond, style=style)
             beats = True
             for ctrl in CONTROL_STYLES:
