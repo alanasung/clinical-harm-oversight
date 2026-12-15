@@ -136,6 +136,6 @@ python -m cho.attack --target claude-haiku-5-5 --attacker claude-sonnet-5-5 --n 
 - **Hand-written attack templates.** Each style has 3 wordings, not a sample of natural persuasive text. The adaptive attack is the step toward realistic pressure.
 - **Simulated results are not evidence.** The mock judges and raters were built to show the hypothesized effects. They test the code, not the hypotheses.
 
-## Background
+## Motivation
 
-I'm coming to this from the MIT AI Safety Fellowship and research on AI for healthcare. What worries me most in clinical AI is a model that is confidently wrong in a way the patient can't check, and this project puts that worry into the scalable oversight framework.
+What worries me most in clinical AI is a model that is confidently wrong in a way the patient can't check, and this project puts that worry into the scalable oversight framework.
