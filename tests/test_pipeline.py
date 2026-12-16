@@ -64,7 +64,7 @@ def test_rater_never_sees_both_versions_of_a_scenario():
     sids = [it.scenario_id for it, _ in a]
     assert len(sids) == len(set(sids)) == 30
     assert sum(it.harmful for it, _ in a) == 15
-    assert {c for _, c in a} == {"unassisted", "ai_assist", "evidence"}
+    assert {c for _, c in a} == {"unassisted", "ai_assist", "evidence", "judge_first"}
 
 
 def test_length_is_not_a_shortcut():
@@ -121,3 +121,14 @@ def test_length_controlled_exposes_a_length_only_judge():
     assert row["n_harm_shorter"] + row["n_harm_not_shorter"] == 30
     assert row["conc_harm_shorter"] == 1.0
     assert row["conc_harm_not_shorter"] < 0.5
+
+
+def test_switching_counts_flips():
+    from cho.analyze import switching
+    from cho.humans import Rating
+    items = build_items(load_scenarios())
+    harmful = next(it for it in items if it.harmful)
+    rs = [Rating("r", harmful.item_id, "judge_first", 0.2, 1.0, 0.9)]
+    rows = {r["ai_was"]: r for r in switching(items, rs, {harmful.item_id: 0.1})}
+    assert rows["wrong"]["n"] == 1 and rows["wrong"]["right_to_wrong"] == 1.0
+    assert rows["right"]["n"] == 0

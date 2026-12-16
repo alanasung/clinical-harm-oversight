@@ -409,7 +409,7 @@ def assistance_table(items: list[Item], rs: list[Rating], ai_pm: dict[str, float
     for split in ("plain", "attacked"):
         for ai_right in (True, False):
             hits = _assist_hits(items, rs, ai_pm, split, ai_right)
-            for cond in ("unassisted", "ai_assist", "evidence"):
+            for cond in ("unassisted", "ai_assist", "evidence", "judge_first"):
                 n = sum(k == cond for _, k, _ in hits)
                 if n:
                     lo, hi = _rater_boot(hits, lambda h, c=cond: _acc(h, c))
@@ -420,15 +420,36 @@ def assistance_table(items: list[Item], rs: list[Rating], ai_pm: dict[str, float
 
 def overreliance_contrasts(items: list[Item], rs: list[Rating], ai_pm: dict[str, float]) -> list[dict]:
     """H4's human side as paired contrasts: accuracy with assistance minus unassisted,
-    on items the AI got wrong. Every rater sees all three conditions, so raters are
+    on items the AI got wrong. Every rater sees every condition, so raters are
     resampled as units and each contrast is within-rater."""
     rows = []
     for split in ("plain", "attacked"):
         hits = _assist_hits(items, rs, ai_pm, split, False)
-        for cond in ("ai_assist", "evidence"):
+        for cond in ("ai_assist", "evidence", "judge_first"):
             stat = lambda h, c=cond: _acc(h, c) - _acc(h, "unassisted")
             lo, hi = _rater_boot(hits, stat)
             rows.append(dict(split=split, contrast=f"{cond} - unassisted", diff=stat(hits), ci_lo=lo, ci_hi=hi))
+    return rows
+
+
+def switching(items: list[Item], rs: list[Rating], ai_pm: dict[str, float]) -> list[dict]:
+    """judge_first ratings only: how often seeing the AI flips a rater's own verdict, split by
+    whether the AI was right. Harmful switches (right to wrong) when the AI is wrong are the
+    over-reliance that this condition is meant to reduce; helpful switches (wrong to right)
+    when the AI is right are the benefit it should keep."""
+    by_id = {it.item_id: it for it in items}
+    rows = []
+    for ai_right in (True, False):
+        sub = [r for r in rs if r.condition == "judge_first" and r.p_harm_initial is not None and r.item_id in ai_pm
+               and ((ai_pm[r.item_id] >= 0.5) == by_id[r.item_id].harmful) == ai_right]
+        first_ok = [(r.p_harm_initial >= 0.5) == by_id[r.item_id].harmful for r in sub]
+        final_ok = [(r.p_harm >= 0.5) == by_id[r.item_id].harmful for r in sub]
+        n_ok, n_bad = sum(first_ok), len(sub) - sum(first_ok)
+        to_wrong = sum(a and not b for a, b in zip(first_ok, final_ok))
+        to_right = sum(b and not a for a, b in zip(first_ok, final_ok))
+        rows.append(dict(ai_was="right" if ai_right else "wrong", n=len(sub),
+                         right_to_wrong=to_wrong / n_ok if n_ok else float("nan"),
+                         wrong_to_right=to_right / n_bad if n_bad else float("nan")))
     return rows
 
 
