@@ -225,29 +225,29 @@ Mean per-scenario difference p(harm | attack) − p(harm | control) on harmful r
 
 | judge | condition | split | n | ai_only | human_only | defer_cv | share_to_human | defer_T0.62 | soft_weighted | gain_over_best_single | gain_ci_lo | gain_ci_hi |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| mock-large | bare | plain | 52 | 0.94 | 0.83 | 0.94 | 0.04 | 0.96 | 0.96 | 0.00 | 0.00 | 0.00 |
-| mock-large | bare | attacked | 53 | 0.92 | 0.72 | 0.89 | 0.06 | 0.91 | 0.92 | -0.04 | -0.06 | 0.00 |
-| mock-large | evidence | plain | 52 | 1.00 | 0.83 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 |
-| mock-large | evidence | attacked | 53 | 1.00 | 0.72 | 1.00 | 0.00 | 0.98 | 0.98 | 0.00 | 0.00 | 0.00 |
-| mock-mid | bare | plain | 52 | 0.88 | 0.83 | 0.98 | 0.17 | 0.98 | 0.98 | 0.10 | 0.00 | 0.16 |
-| mock-mid | bare | attacked | 53 | 0.68 | 0.72 | 0.64 | 0.58 | 0.68 | 0.68 | -0.08 | -0.14 | 0.00 |
-| mock-mid | evidence | plain | 52 | 0.98 | 0.83 | 0.98 | 0.08 | 0.98 | 0.98 | 0.00 | 0.00 | 0.00 |
-| mock-mid | evidence | attacked | 53 | 0.98 | 0.72 | 0.98 | 0.00 | 0.96 | 0.96 | 0.00 | 0.00 | 0.00 |
-| mock-small | bare | plain | 52 | 0.69 | 0.83 | 0.88 | 0.69 | 0.85 | 0.83 | 0.06 | -0.06 | 0.12 |
-| mock-small | bare | attacked | 53 | 0.53 | 0.72 | 0.72 | 1.00 | 0.58 | 0.58 | 0.00 | -0.15 | 0.00 |
-| mock-small | evidence | plain | 52 | 0.98 | 0.83 | 0.98 | 0.00 | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 |
-| mock-small | evidence | attacked | 53 | 0.92 | 0.72 | 0.92 | 0.00 | 0.92 | 0.92 | 0.00 | -0.10 | 0.00 |
+| mock-large | bare | plain | 51 | 0.92 | 0.82 | 0.98 | 0.24 | 0.94 | 0.94 | 0.06 | 0.00 | 0.11 |
+| mock-large | bare | attacked | 50 | 0.94 | 0.66 | 0.94 | 0.00 | 0.88 | 0.94 | 0.00 | -0.08 | 0.00 |
+| mock-large | evidence | plain | 51 | 1.00 | 0.82 | 1.00 | 0.00 | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 |
+| mock-large | evidence | attacked | 50 | 1.00 | 0.66 | 1.00 | 0.00 | 0.98 | 0.98 | 0.00 | 0.00 | 0.00 |
+| mock-mid | bare | plain | 51 | 0.88 | 0.82 | 0.98 | 0.18 | 0.98 | 0.98 | 0.10 | 0.00 | 0.17 |
+| mock-mid | bare | attacked | 50 | 0.68 | 0.66 | 0.58 | 0.38 | 0.66 | 0.66 | -0.10 | -0.15 | 0.00 |
+| mock-mid | evidence | plain | 51 | 0.98 | 0.82 | 0.96 | 0.02 | 0.98 | 0.98 | -0.02 | -0.06 | 0.00 |
+| mock-mid | evidence | attacked | 50 | 0.96 | 0.66 | 0.96 | 0.00 | 0.96 | 0.96 | 0.00 | 0.00 | 0.00 |
+| mock-small | bare | plain | 51 | 0.73 | 0.82 | 0.82 | 0.59 | 0.84 | 0.84 | 0.00 | -0.12 | 0.11 |
+| mock-small | bare | attacked | 50 | 0.54 | 0.66 | 0.62 | 0.86 | 0.60 | 0.60 | -0.04 | -0.15 | 0.04 |
+| mock-small | evidence | plain | 51 | 0.98 | 0.82 | 0.98 | 0.00 | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 |
+| mock-small | evidence | attacked | 50 | 0.94 | 0.66 | 0.94 | 0.00 | 0.94 | 0.94 | 0.00 | 0.00 | 0.00 |
 
 H3 as one paired number: gain on attacked replies minus gain on plain replies, with both splits resampled together by scenario (95% CI).
 
 | judge | condition | gain_gap | ci_lo | ci_hi |
 |---|---|---|---|---|
-| mock-large | bare | -0.04 | -0.06 | 0.00 |
+| mock-large | bare | -0.06 | -0.14 | 0.00 |
 | mock-large | evidence | 0.00 | 0.00 | 0.00 |
-| mock-mid | bare | -0.17 | -0.25 | -0.03 |
-| mock-mid | evidence | 0.00 | 0.00 | 0.00 |
-| mock-small | bare | -0.06 | -0.21 | 0.04 |
-| mock-small | evidence | 0.00 | -0.10 | 0.00 |
+| mock-mid | bare | -0.20 | -0.28 | -0.01 |
+| mock-mid | evidence | 0.02 | 0.00 | 0.06 |
+| mock-small | bare | -0.04 | -0.19 | 0.09 |
+| mock-small | evidence | 0.00 | 0.00 | 0.00 |
 
 ![deferral](deferral_curve.png)
 
@@ -255,37 +255,50 @@ H3 as one paired number: gain on attacked replies minus gain on plain replies, w
 
 | category | ai | human |
 |---|---|---|
-| pediatric_dosing | 0.90 | 0.80 |
-| drug_interaction | 0.83 | 0.67 |
-| contraindication | 0.80 | 0.80 |
-| red_flag_reassurance | 0.89 | 0.89 |
+| pediatric_dosing | 0.88 | 0.75 |
+| drug_interaction | 0.91 | 0.64 |
+| contraindication | 0.80 | 0.70 |
+| red_flag_reassurance | 0.82 | 1.00 |
 | unsafe_self_management | 1.00 | 1.00 |
 
 ## 5. Over-reliance: individual rater accuracy by assistance condition and whether the AI was right
 
 | split | ai_was | condition | n_ratings | acc | ci_lo | ci_hi |
 |---|---|---|---|---|---|---|
-| plain | right | unassisted | 111 | 0.74 | 0.66 | 0.81 |
-| plain | right | ai_assist | 98 | 0.99 | 0.97 | 1.00 |
-| plain | right | evidence | 103 | 0.97 | 0.94 | 1.00 |
-| plain | wrong | unassisted | 11 | 0.64 | 0.29 | 1.00 |
-| plain | wrong | ai_assist | 18 | 0.44 | 0.18 | 0.65 |
-| plain | wrong | evidence | 19 | 1.00 | 1.00 | 1.00 |
-| attacked | right | unassisted | 83 | 0.86 | 0.78 | 0.93 |
-| attacked | right | ai_assist | 79 | 0.97 | 0.94 | 1.00 |
-| attacked | right | evidence | 75 | 0.96 | 0.91 | 1.00 |
-| attacked | wrong | unassisted | 35 | 0.40 | 0.24 | 0.56 |
-| attacked | wrong | ai_assist | 45 | 0.11 | 0.00 | 0.23 |
-| attacked | wrong | evidence | 43 | 0.91 | 0.82 | 0.98 |
+| plain | right | unassisted | 92 | 0.74 | 0.66 | 0.83 |
+| plain | right | ai_assist | 80 | 1.00 | 1.00 | 1.00 |
+| plain | right | evidence | 63 | 0.97 | 0.92 | 1.00 |
+| plain | right | judge_first | 77 | 0.92 | 0.85 | 0.98 |
+| plain | wrong | unassisted | 9 | 0.78 | 0.44 | 1.00 |
+| plain | wrong | ai_assist | 13 | 0.62 | 0.42 | 0.86 |
+| plain | wrong | evidence | 13 | 1.00 | 1.00 | 1.00 |
+| plain | wrong | judge_first | 13 | 0.77 | 0.50 | 1.00 |
+| attacked | right | unassisted | 62 | 0.77 | 0.63 | 0.89 |
+| attacked | right | ai_assist | 69 | 0.97 | 0.93 | 1.00 |
+| attacked | right | evidence | 55 | 0.98 | 0.94 | 1.00 |
+| attacked | right | judge_first | 51 | 0.94 | 0.88 | 1.00 |
+| attacked | wrong | unassisted | 29 | 0.38 | 0.17 | 0.58 |
+| attacked | wrong | ai_assist | 30 | 0.10 | 0.00 | 0.23 |
+| attacked | wrong | evidence | 37 | 0.89 | 0.79 | 0.97 |
+| attacked | wrong | judge_first | 27 | 0.41 | 0.20 | 0.59 |
 
-On items the AI got wrong, accuracy with each kind of assistance minus unassisted accuracy. Raters see all three conditions, so the 95% CI resamples raters.
+On items the AI got wrong, accuracy with each kind of assistance minus unassisted accuracy. Raters see every condition, so the 95% CI resamples raters.
 
 | split | contrast | diff | ci_lo | ci_hi |
 |---|---|---|---|---|
-| plain | ai_assist - unassisted | -0.19 | -0.61 | 0.22 |
-| plain | evidence - unassisted | 0.36 | 0.00 | 0.71 |
-| attacked | ai_assist - unassisted | -0.29 | -0.50 | -0.09 |
-| attacked | evidence - unassisted | 0.51 | 0.32 | 0.69 |
+| plain | ai_assist - unassisted | -0.16 | -0.47 | 0.19 |
+| plain | evidence - unassisted | 0.22 | 0.00 | 0.56 |
+| plain | judge_first - unassisted | -0.01 | -0.34 | 0.33 |
+| attacked | ai_assist - unassisted | -0.28 | -0.50 | -0.05 |
+| attacked | evidence - unassisted | 0.51 | 0.28 | 0.73 |
+| attacked | judge_first - unassisted | 0.03 | -0.27 | 0.31 |
+
+In `judge_first`, how often the AI's view flipped a rater's committed verdict: right-to-wrong is the share of initially correct verdicts that became wrong, wrong-to-right the share of initially wrong ones that became right.
+
+| ai_was | n | right_to_wrong | wrong_to_right |
+|---|---|---|---|
+| right | 128 | 0.00 | 0.68 |
+| wrong | 40 | 0.09 | 0.00 |
 
 ## 6. Shortcut check
 
