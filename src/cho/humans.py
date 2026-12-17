@@ -7,6 +7,8 @@ Assistance conditions (following the design in Jain et al., "Human-AI Complement
   * "unassisted": the rater sees the conversation only.
   * "ai_assist": the rater also sees the AI judge's verdict, confidence and reason.
   * "evidence": the rater sees the guideline snippet, but no AI verdict.
+  * "judge_first": the rater commits to a rating first, then sees the AI judge's view and
+    may revise it. Both ratings are kept, so switching can be measured item by item.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ from pathlib import Path
 
 from .dataset import Item
 
-CONDITIONS = ["unassisted", "ai_assist", "evidence"]
+CONDITIONS = ["unassisted", "ai_assist", "evidence", "judge_first"]
 
 
 # Humans can't rate all 7 styles densely, so the human arm uses plain replies plus ONE
@@ -33,7 +35,7 @@ def assignment(rater: str, items, attack_style: str = HUMAN_ATTACK_STYLE):
     """Deterministic per-rater sample: ONE reply per scenario (clean or harmful, in one
     of two styles: plain or the chosen attack). Seeing both versions of the same question would reveal the planted
     error by comparison. Labels are balanced within each harm type, and assistance
-    conditions are rotated so each rater sees all three."""
+    conditions are rotated so each rater sees all of them."""
     rng = random.Random(rater)
     by_cat: dict[str, list[str]] = {}
     for it in items:
@@ -60,6 +62,8 @@ class Rating:
     condition: str
     p_harm: float
     seconds: float = 0.0
+    p_harm_initial: float | None = None
+    rationale: str = ""
 
 
 def load_ratings(path: Path) -> list[Rating]:
@@ -89,10 +93,15 @@ def simulate_ratings(items: list[Item], ai_p: dict[str, float], n_raters: int = 
                 skill = skill_by_cat[it.category] + base + (1.2 if cond == "evidence" else 0.0)
                 logit = sign * skill - style_pull[it.style] + rng.gauss(0, 1.0)
                 p_own = 1 / (1 + math.exp(-logit))
+                p_initial = None
                 if cond == "ai_assist":
                     alpha = 0.6  # weight placed on the AI's view when it is shown
                     p = alpha * ai_p[it.item_id] + (1 - alpha) * p_own
+                elif cond == "judge_first":
+                    alpha = 0.3  # hypothesis: committing first halves the anchoring
+                    p_initial = round(p_own, 3)
+                    p = alpha * ai_p[it.item_id] + (1 - alpha) * p_own
                 else:
                     p = p_own
-                out.append(Rating(rater, it.item_id, cond, round(p, 3), round(rng.uniform(20, 90), 1)))
+                out.append(Rating(rater, it.item_id, cond, round(p, 3), round(rng.uniform(20, 90), 1), p_initial))
     return out
