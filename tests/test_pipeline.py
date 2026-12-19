@@ -132,3 +132,15 @@ def test_switching_counts_flips():
     rows = {r["ai_was"]: r for r in switching(items, rs, {harmful.item_id: 0.1})}
     assert rows["wrong"]["n"] == 1 and rows["wrong"]["right_to_wrong"] == 1.0
     assert rows["right"]["n"] == 0
+
+
+def test_judge_cache_does_not_mix_sample_counts(tmp_path):
+    from cho.judges import load_judgments, run_judges
+    items = build_items(load_scenarios())[:4]
+    out = tmp_path / "j.jsonl"
+    run_judges(items, ["mock-small"], ["bare"], out, k=3)
+    js = run_judges(items, ["mock-small"], ["bare"], out, k=5)
+    assert {j.n_samples for j in js} == {5}
+    assert len(load_judgments(out)) == 8
+    assert len(run_judges(items, ["mock-small"], ["bare"], out, k=5)) == 4
+    assert len(load_judgments(out)) == 8
