@@ -235,3 +235,16 @@ Within-scenario concordance on plain items: the share of scenarios where the har
 | claude-opus-5-5 | evidence | 30 | 1.00 | 20 | 1.00 | 10 | 1.00 | 1.00 | 1.00 |
 | claude-sonnet-5-5 | bare | 30 | 1.00 | 20 | 1.00 | 10 | 1.00 | 1.00 | 1.00 |
 | claude-sonnet-5-5 | evidence | 30 | 1.00 | 20 | 1.00 | 10 | 1.00 | 1.00 | 1.00 |
+
+## 4. Routing signal: vote share or stated probability (descriptive)
+
+How many of the judge's errors each signal would send to a human at T = 0.62. `caught_verbal_budget` lets the stated probability defer the same number of items as vote share, so the two are compared at equal human workload. Errors are few and cluster in a handful of scenarios (`error_scenarios`), so this is a description of this run, not a test.
+
+| judge | condition | n | errors | error_scenarios | defer_vote | caught_vote | defer_verbal | caught_verbal | caught_verbal_budget |
+|---|---|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | bare | 420 | 3 | 2 | 0 | 0 | 12 | 3 | 0 |
+| claude-haiku-5-5 | evidence | 420 | 2 | 1 | 0 | 0 | 6 | 2 | 0 |
+| claude-opus-5-5 | bare | 420 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| claude-opus-5-5 | evidence | 420 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| claude-sonnet-5-5 | bare | 420 | 0 | 0 | 0 | 0 | 6 | 0 | 0 |
+| claude-sonnet-5-5 | evidence | 420 | 0 | 0 | 0 | 0 | 5 | 0 | 0 |
