@@ -143,6 +143,12 @@ def cmd_judge_report(a):
     md = ("# Judge results\n\nJudge-only sections of the report. Human+AI sections (3 to 5) need human "
           "ratings and are not included.\n\n")
     md += judge_md(items, js, a.main_judge) + shortcut_md(items, js, 3)
+    md += ("\n## 4. Routing signal: vote share or stated probability (descriptive)\n\n"
+           "How many of the judge's errors each signal would send to a human at T = 0.62. "
+           "`caught_verbal_budget` lets the stated probability defer the same number of items as vote share, "
+           "so the two are compared at equal human workload. Errors are few and cluster in a handful of "
+           "scenarios (`error_scenarios`), so this is a description of this run, not a test.\n\n"
+           ) + A.md_table(A.routing_signals(items, js))
     (out_dir / "JUDGES.md").write_text(md)
     print(f"judge report -> {out_dir / 'JUDGES.md'}")
 
