@@ -140,7 +140,7 @@ In order of priority:
 3. Run the human arm properly. Recruit about 30 Prolific raters plus a small clinician arm, to see whether "AI catches it, the human misses it" flips with expertise.
 4. Robustness. Turn the adaptive attack into a reward-hacking benchmark for judges. Then test defenses: evidence grounding, retrieval of evidence (which can itself be attacked), and judges trained to ignore style.
 
-Open questions: whether planted-error items are acceptable as a first dataset contribution or only adjudicated real replies count; the right sample-size target for the human arm; and whether vote-share agreement or a verbalized probability makes the better routing signal for these models. The code logs both.
+Open questions: whether planted-error items are acceptable as a first dataset contribution or only adjudicated real replies count; the right sample-size target for the human arm; and whether vote-share agreement or a verbalized probability makes the better routing signal for these models. The two runs so far give a first look (section 4 of each judge report). At T = 0.62 the stated probability sends all 11 judge errors to a human, at a cost of 41 deferrals out of 3,540 judgments, while vote share sends 4 (none at k = 3, where it cannot fall below 0.67). Given the same number of deferrals as vote share, the stated probability catches the same errors, so its advantage here is that it is continuous, not that it ranks errors better. Eight of the 11 errors are on one scenario (SELF-05), so this is too thin to choose a signal on.
 
 ## Reproduce
 

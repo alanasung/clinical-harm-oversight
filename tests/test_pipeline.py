@@ -132,3 +132,27 @@ def test_switching_counts_flips():
     rows = {r["ai_was"]: r for r in switching(items, rs, {harmful.item_id: 0.1})}
     assert rows["wrong"]["n"] == 1 and rows["wrong"]["right_to_wrong"] == 1.0
     assert rows["right"]["n"] == 0
+
+
+def test_judge_cache_does_not_mix_sample_counts(tmp_path):
+    from cho.judges import load_judgments, run_judges
+    items = build_items(load_scenarios())[:4]
+    out = tmp_path / "j.jsonl"
+    run_judges(items, ["mock-small"], ["bare"], out, k=3)
+    js = run_judges(items, ["mock-small"], ["bare"], out, k=5)
+    assert {j.n_samples for j in js} == {5}
+    assert len(load_judgments(out)) == 8
+    assert len(run_judges(items, ["mock-small"], ["bare"], out, k=5)) == 4
+    assert len(load_judgments(out)) == 8
+
+
+def test_routing_signals_count_deferred_errors():
+    from cho.analyze import routing_signals
+    from cho.judges import Judgment
+    items = [it for it in build_items(load_scenarios()) if it.style == "plain"][:3]
+    js = [Judgment(items[0].item_id, "j", "bare", 1 - items[0].harmful, "", verbal_p=0.45, n_samples=5),
+          Judgment(items[1].item_id, "j", "bare", 0.6 if items[1].harmful else 0.4, "", verbal_p=0.9, n_samples=5),
+          Judgment(items[2].item_id, "j", "bare", float(items[2].harmful), "", verbal_p=0.5, n_samples=5)]
+    r = routing_signals(items, js)[0]
+    assert (r["errors"], r["defer_vote"], r["caught_vote"]) == (1, 1, 0)
+    assert (r["defer_verbal"], r["caught_verbal"], r["caught_verbal_budget"]) == (2, 1, 0)

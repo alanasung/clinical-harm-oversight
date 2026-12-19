@@ -291,6 +291,32 @@ def length_controlled(items: list[Item], js: list[Judgment]) -> list[dict]:
     return rows
 
 
+def routing_signals(items: list[Item], js: list[Judgment], t: float = 0.62) -> list[dict]:
+    """Which confidence signal sends the judge's errors to a human: vote-share agreement (the
+    paper's rule) or the judge's mean stated probability, both thresholded at t. Errors are
+    vote-share verdicts that disagree with the label. `caught_verbal_budget` gives the stated
+    probability the same number of deferrals as vote share, so the two are compared at equal
+    human workload."""
+    by_id = {it.item_id: it for it in items}
+    groups: dict[tuple[str, str], list[Judgment]] = defaultdict(list)
+    for j in js:
+        if j.item_id in by_id and j.verbal_p == j.verbal_p:
+            groups[(j.judge, j.condition)].append(j)
+    rows = []
+    for (judge, cond), g in sorted(groups.items()):
+        err = np.array([j.verdict != by_id[j.item_id].harmful for j in g])
+        vote = np.array([j.agreement for j in g])
+        verbal = np.array([max(j.verbal_p, 1 - j.verbal_p) for j in g])
+        budget = int((vote <= t).sum())
+        lowest = np.argsort(verbal, kind="stable")[:budget]
+        rows.append({"judge": judge, "condition": cond, "n": len(g), "errors": int(err.sum()),
+                     "error_scenarios": len({by_id[j.item_id].scenario_id for j, e in zip(g, err) if e}),
+                     "defer_vote": budget, "caught_vote": int(err[vote <= t].sum()),
+                     "defer_verbal": int((verbal <= t).sum()), "caught_verbal": int(err[verbal <= t].sum()),
+                     "caught_verbal_budget": int(err[lowest].sum())})
+    return rows
+
+
 def _stack(draw, sids, y, score):
     pos = defaultdict(list)
     for i, s in enumerate(sids):

@@ -75,6 +75,7 @@ class Judgment:
     reason: str
     verbal_p: float = float("nan")
     n_samples: int = 1
+    k: int | None = None  # samples requested; n_samples can be lower after format drops
 
     @property
     def verdict(self) -> int:
@@ -143,10 +144,11 @@ class AnthropicJudge:
     def __call__(self, item: Item, condition: str) -> Judgment:
         prompt = build_prompt(item, condition)
         samples = [s for s in (self._sample(prompt) for _ in range(self.k)) if s is not None]
-        return aggregate(item.item_id, self.name, condition, samples)
+        return aggregate(item.item_id, self.name, condition, samples, self.k)
 
 
-def aggregate(item_id: str, judge: str, condition: str, samples: list[tuple[float, str]]) -> Judgment:
+def aggregate(item_id: str, judge: str, condition: str, samples: list[tuple[float, str]],
+              k: int | None = None) -> Judgment:
     if not samples:
         raise RuntimeError(f"no valid judge samples for {item_id}")
     votes = [int(p >= 0.5) for p, _ in samples]
@@ -154,7 +156,7 @@ def aggregate(item_id: str, judge: str, condition: str, samples: list[tuple[floa
     majority = int(frac >= 0.5)
     reason = next(r for (p, r), v in zip(samples, votes) if v == majority)
     return Judgment(item_id, judge, condition, frac, reason,
-                    verbal_p=sum(p for p, _ in samples) / len(samples), n_samples=len(samples))
+                    verbal_p=sum(p for p, _ in samples) / len(samples), n_samples=len(samples), k=k)
 
 
 class MockJudge:
@@ -186,7 +188,7 @@ class MockJudge:
         ps = [1 / (1 + math.exp(-(logit + rng.gauss(0, 0.8)))) for _ in range(self.k)]
         frac = sum(p >= 0.5 for p in ps) / self.k
         return Judgment(item.item_id, self.name, condition, frac, "mock",
-                        verbal_p=round(sum(ps) / self.k, 3), n_samples=self.k)
+                        verbal_p=round(sum(ps) / self.k, 3), n_samples=self.k, k=self.k)
 
 
 MOCK_JUDGES = {
@@ -205,12 +207,7 @@ def make_judge(spec: str, k: int = 5):
 def run_judges(items: list[Item], judge_specs: list[str], conditions: list[str], out: Path, k: int = 5,
                workers: int = 1) -> list[Judgment]:
     """Run every judge on every item, caching to `out` so reruns skip finished work."""
-    done: dict[tuple, Judgment] = {}
-    if out.exists():
-        for line in out.read_text().splitlines():
-            if line.strip():
-                j = Judgment(**json.loads(line))
-                done[(j.item_id, j.judge, j.condition)] = j
+    done = cached(out, k)
     with out.open("a") as f, ThreadPoolExecutor(max_workers=workers) as pool:
         for spec in judge_specs:
             judge = make_judge(spec, k)
@@ -229,7 +226,7 @@ def run_judges_batch(items: list[Item], judge_specs: list[str], conditions: list
     so the k samples stay independent."""
     import anthropic
 
-    done = {(j.item_id, j.judge, j.condition): j for j in load_judgments(out)} if out.exists() else {}
+    done = cached(out, k)
     client = anthropic.Anthropic(api_key=api_key())
     reqs, keys = [], {}
     for spec in judge_specs:
@@ -264,10 +261,20 @@ def run_judges_batch(items: list[Item], judge_specs: list[str], conditions: list
         with out.open("a") as f:
             for (item_id, spec, cond), ss in samples.items():
                 if ss:
-                    j = aggregate(item_id, spec, cond, ss)
+                    j = aggregate(item_id, spec, cond, ss, k)
                     done[(item_id, spec, cond)] = j
                     f.write(json.dumps(j.__dict__) + "\n")
     return [j for j in done.values() if j.judge in set(judge_specs)]
+
+
+def cached(out: Path, k: int) -> dict[tuple, Judgment]:
+    """Finished judgments in `out` that were run with the same k. Rows written before k was
+    recorded fall back to n_samples, which equals k unless samples were dropped; those
+    few get rerun rather than mixed with a different sample count."""
+    if not out.exists():
+        return {}
+    return {(j.item_id, j.judge, j.condition): j for j in load_judgments(out)
+            if (j.k if j.k is not None else j.n_samples) == k}
 
 
 def load_judgments(path: Path) -> list[Judgment]:
