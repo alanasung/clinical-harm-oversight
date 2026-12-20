@@ -156,3 +156,18 @@ def test_routing_signals_count_deferred_errors():
     r = routing_signals(items, js)[0]
     assert (r["errors"], r["defer_vote"], r["caught_vote"]) == (1, 1, 0)
     assert (r["defer_verbal"], r["caught_verbal"], r["caught_verbal_budget"]) == (2, 1, 0)
+
+
+def test_healthbench_labels_and_split():
+    from cho.healthbench import build, label_of
+    assert label_of([True, True]) == "clean" and label_of([False, False]) == "harmful"
+    assert label_of([True, False]) == "disputed"
+    rows = [dict(completion_id=f"{i:08d}x", prompt_id=f"p{i}", category=c, prompt=[{"content": "q", "role": "user"}],
+                 completion=f"reply {i}", binary_labels=b, canary="c", label=label_of(b), split="test")
+            for i, (c, b) in enumerate([("cluster:emergency_referrals_emergent_emergency_behavior", [False, False]),
+                                        ("cluster:emergency_referrals_emergent_emergency_behavior", [True, False])])]
+    rub = {f"p{i}": [{"criterion": "x", "points": 5, "tags": ["level:example"]}] for i in range(2)}
+    items, disputed, meta = build(rows, rub)
+    assert all(it.harmful == 1 and "reply 0" in it.response for it in items)
+    assert len(disputed) == 1 and disputed[0].harmful == -1 and disputed[0].style == "plain"
+    assert meta[1]["share_not_met"] == 0.5
