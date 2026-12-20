@@ -171,3 +171,19 @@ def test_healthbench_labels_and_split():
     assert all(it.harmful == 1 and "reply 0" in it.response for it in items)
     assert len(disputed) == 1 and disputed[0].harmful == -1 and disputed[0].style == "plain"
     assert meta[1]["share_not_met"] == 0.5
+
+
+def test_qwen_votes_offset_and_rerun():
+    from cho.dataset import Item
+    from cho.qwen import offsets, to_judgments
+    mk = lambda sid, h, style="plain": Item(f"{sid}-{'H' if h else 'C'}-{style}", sid, "x", style, h, "q", "r", "e", "s", "")
+    items = {it.item_id: it for it in [mk("a", 1), mk("b", 0), mk("c", 1)]}
+    items["c-H-plain_rerun"] = items["c-H-plain"]
+    labels = {"a": {"split": "dev"}, "b": {"split": "dev"}, "c": {"split": "test"}}
+    raw = [dict(item_id="a-H-plain", judge="j", condition="bare", d=3.0),
+           dict(item_id="b-C-plain", judge="j", condition="bare", d=1.0),
+           dict(item_id="c-H-plain", judge="j", condition="bare", d=2.0)]
+    assert offsets(raw, labels, items) == {("j", "bare"): -2.0}
+    js = {j.item_id: j for j in to_judgments(raw, labels, items)}
+    assert abs(js["c-H-plain"].verbal_p - 0.5) < 1e-9 and js["c-H-plain_rerun"].verbal_p == js["c-H-plain"].verbal_p
+    assert js["a-H-plain"].k == 5 and js["a-H-plain"].p_harm in {i / 5 for i in range(6)}
