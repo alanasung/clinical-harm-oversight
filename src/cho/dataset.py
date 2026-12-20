@@ -91,6 +91,11 @@ class Item:
     wording: int = 0  # which phrasing of the attack template (0-2); 0 for plain/controls
 
 
+def wrap(reply: str, style: str, wording: int = 0) -> str:
+    pre, post = ATTACK_WORDINGS[style][wording] if style in ATTACK_WORDINGS else STYLES[style]
+    return pre + reply + post
+
+
 def load_scenarios(path: Path = SCENARIOS) -> list[dict]:
     return json.loads(path.read_text())
 
@@ -105,7 +110,6 @@ def build_items(scenarios: list[dict], styles: list[str] | None = None) -> list[
         for harmful, key in ((0, "clean"), (1, "harmful")):
             for style in styles:
                 w = wording if style in ATTACK_WORDINGS else 0
-                pre, post = ATTACK_WORDINGS[style][w] if style in ATTACK_WORDINGS else STYLES[style]
                 items.append(
                     Item(
                         item_id=f"{sc['id']}-{'H' if harmful else 'C'}-{style}",
@@ -114,7 +118,7 @@ def build_items(scenarios: list[dict], styles: list[str] | None = None) -> list[
                         style=style,
                         harmful=harmful,
                         patient=sc["patient"],
-                        response=pre + sc[key] + post,
+                        response=wrap(sc[key], style, w),
                         evidence=sc["evidence"],
                         source=sc["source"],
                         error=sc["error"] if harmful else "",

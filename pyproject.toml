@@ -7,6 +7,7 @@ dependencies = ["numpy", "matplotlib", "anthropic"]
 
 [project.optional-dependencies]
 app = ["streamlit"]
+open = ["torch", "transformers"]
 dev = ["pytest"]
 
 [build-system]
