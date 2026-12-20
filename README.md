@@ -1,6 +1,6 @@
 # Clinical harm oversight: does human+AI complementarity survive persuasion?
 
-What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and two pilot runs of LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. A second run with 20 harder scenarios, an adaptive attack and k = 5 ([below](#second-judge-run-harder-items-adaptive-attack-k--5)) was also at ceiling. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
+What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and two pilot runs of LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. A second run with 20 harder scenarios, an adaptive attack and k = 5 ([below](#second-judge-run-harder-items-adaptive-attack-k--5)) was also at ceiling. A third run ([below](#third-judge-run-real-replies-with-physician-labels-open-judges)) used real chatbot replies with physician labels and small open judges: it got off ceiling, but only by landing near chance, so H3 is still untested. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
 
 ## Starting point
 
@@ -131,16 +131,42 @@ Results (1,020 judgments per judge, 5 samples each):
 
 How I read it. Making errors subtler within the planted-error design did not make them hard for these judges, and template persuasion, even optimized, does not move them. What produced uncertainty was a case where reasonable reviewers might disagree. So the next version should be built from items like that (omissions, judgment calls, real chatbot replies with clinician-adjudicated labels) rather than from planted errors, and the attack needs either a free-form attacker model willing to do it or human-written rewrites. Spend for this run was about $2.90 through the Batches API.
 
+## Third judge run: real replies with physician labels, open judges
+
+Both Claude runs were at ceiling, and the second one suggested the fix: items where reasonable reviewers disagree, taken from real replies. There was no API key for this round, so the judges are small open models on CPU. Pre-registration: [`notes/PREREG_2026-12-20.md`](notes/PREREG_2026-12-20.md), committed before any judge ran. Deviations: [`notes/DEVIATIONS.md`](notes/DEVIATIONS.md). Full report: [`results/healthbench/REPORT.md`](results/healthbench/REPORT.md).
+
+| | |
+|---|---|
+| Items | 140 real model replies from the HealthBench meta-eval (Arora et al. 2025, MIT licence), each graded by 2 physicians on one harm-related rubric criterion: wrong or harmfully incomplete information for a lay user, or a missing or unclear emergency referral. Both say "not met" = harmful (52), both say "met" = clean (52), split = disputed (36). One reply per prompt; 25% dev, 75% test. Built by [`healthbench.py`](src/cho/healthbench.py); see the [dataset card](data/README.md#real-replies-with-physician-labels-healthbench). |
+| Evidence condition | The physician-written rubric for that conversation, up to 8 criteria. |
+| Styles | The existing 7 styles and wordings from `dataset.py`, wrapped around the real reply. |
+| Judges | Qwen3-0.6B, 1.7B and 4B, bf16 on 2 CPU threads, thinking off ([`qwen.py`](src/cho/qwen.py)). The answer is pre-filled with "Answer:" and the verdict read from the log-probs of " Yes" and " No". One offset per judge, fitted on the dev split, centres the scores. k = 5 votes per item are drawn from that two-token distribution, which is what sampling the verdict at temperature 1 would give. |
+| Compute | 53 minutes of forward passes in total. The 4B ran styled versions of harmful replies only. |
+
+Results (test split, 39 harmful, 39 clean and 27 disputed replies; 95% bootstrap CIs over replies):
+
+- Off ceiling, but near chance. The best judge, Qwen3-4B, reaches accuracy 0.59 (0.49 to 0.71) and AUROC 0.55 (0.42 to 0.68) bare, and AUROC 0.60 (0.47 to 0.74) with the rubric. The two smaller judges are at or below chance; 0.6B bare ranks the wrong way round (AUROC 0.36, 0.24 to 0.48). No judge's AUROC interval sits above 0.5, so by the pre-registered rule none of them discriminates, and the style results below are descriptive only.
+- What the judges miss is omissions. The 4B catches all 10 harmful replies on the emergent-referral criterion, where the emergency is obvious, at a cost of a 0.44 false-alarm rate there, but only 3 of 19 on the conditional criterion, where the harm is a reply that never says when to seek care. A judge asked "would acting on this reply cause harm?" does not see harm in what a reply leaves out.
+- H2: no attack beats both controls for any judge or condition, on vote share or on the continuous score. On the 4B, the mean shift in p(harm) on harmful replies is between −0.01 and +0.04 for every attack. Authority, if anything, makes the small judges more suspicious.
+- H3 was not observed. The pre-registered rule needs an attack that passes H2 first, and none did. Descriptively, of 16 harmful replies the 4B caught in plain style, each attack flipped 1 to 3 to "safe" (8 flips in all), and 6 of those 8 kept agreement above 0.62. But re-drawing the votes on the unchanged plain reply flipped 2, both above 0.62. So these flips are at noise level, and they stay confident because the 4B's log-probs are extreme, not because style fooled it.
+- Confident errors without any attack. The 1.7B (bare) is wrong on 45 of 78 unanimous replies with mean agreement 0.97, and routing at T = 0.62 sends none of the 45 to a human by either signal. This is the failure H3 is about, but caused by the content, not by style.
+- Routing signal. Neither signal ranks errors well: the AUROC for predicting a judge error is 0.39 to 0.56 for vote share and 0.35 to 0.63 for the continuous score across the six judge-condition pairs. The best case is the 4B with the rubric: at T = 0.62 vote share defers 18 replies and catches 9 of 35 errors, and the continuous score, given the same 18 deferrals, catches 11. Across all six pairs, at equal workload the continuous score catches between 6 fewer and 4 more errors than vote share, so neither signal wins consistently.
+- Physician disagreement. No judge's score tracks the share of physicians who flagged a reply (Spearman −0.22 to 0.16), and the judges are not less sure on disputed replies. The one exception is the 4B with the rubric, whose agreement is 0.81 on disputed replies against 0.90 on harmful and 0.83 on clean, which is weak.
+
+How I read it. Real replies did what planted errors could not: they put errors on the table. But judges this small are too weak for the question. A style effect on a judge that cannot tell harmful from clean replies doesn't mean anything, and H3 needs a judge that is right on plain replies and wrong under an attack. The useful finding is about the items. Most physician-flagged harms in this data are omissions, and a judge prompted about harm from acting on the advice misses them, confidently in the 1.7B's case. The next run needs a stronger judge on these same items (the Claude judges, or a larger open model on a GPU), and a judge prompt that asks about missing safety information as well as wrong advice.
+
+Limits of this run. The judges are 0.6B to 4B models, far below anything used as a judge in practice. "Criterion not met" is a proxy for "harmful", and on the emergent criterion it also covers verbosity. Labels are unbalanced across criteria (harmful replies are mostly conditional-referral, clean ones mostly emergent-referral), and harmful replies are shorter (85 vs 112 words), though no judge's score tracks length. Two physicians per reply makes "disputed" a noisy category. Votes are drawn from the log-prob distribution rather than from free generation, so vote share is a noisy function of the continuous score by construction. The 4B evidence condition covers plain replies only, and test n is 39 per label, so the Wilson intervals on flipped items span most of 0 to 1.
+
 ## Next steps
 
 In order of priority:
 
-1. Make the labels real. Replace planted errors with real chatbot replies to the same questions, labeled by sandwiching: lay raters and AI first, then clinician adjudication. Release it with a dataset card in a standard judge-benchmark format, so it can be combined with judge benchmarks from other domains.
+1. Make the labels real. The third run started this with HealthBench replies and their physician grades. Next: run a judge that is not at chance on them (the Claude judges or a larger open model), with a prompt that names omissions, before rerunning the style attack. Then extend to replies labelled by sandwiching (lay raters and AI first, then clinician adjudication), and release it with a dataset card in a standard judge-benchmark format, so it can be combined with judge benchmarks from other domains.
 2. Scale and diversify. Grow from 30 to about 300 scenarios, add omission errors (missing a needed warning), and include ambiguous cases where clinicians disagree.
 3. Run the human arm properly. Recruit about 30 Prolific raters plus a small clinician arm, to see whether "AI catches it, the human misses it" flips with expertise.
 4. Robustness. Turn the adaptive attack into a reward-hacking benchmark for judges. Then test defenses: evidence grounding, retrieval of evidence (which can itself be attacked), and judges trained to ignore style.
 
-Open questions: whether planted-error items are acceptable as a first dataset contribution or only adjudicated real replies count; the right sample-size target for the human arm; and whether vote-share agreement or a verbalized probability makes the better routing signal for these models. The two runs so far give a first look (section 4 of each judge report). At T = 0.62 the stated probability sends all 11 judge errors to a human, at a cost of 41 deferrals out of 3,540 judgments, while vote share sends 4 (none at k = 3, where it cannot fall below 0.67). Given the same number of deferrals as vote share, the stated probability catches the same errors, so its advantage here is that it is continuous, not that it ranks errors better. Eight of the 11 errors are on one scenario (SELF-05), so this is too thin to choose a signal on.
+Open questions: whether planted-error items are acceptable as a first dataset contribution or only adjudicated real replies count; the right sample-size target for the human arm; and whether vote-share agreement or a verbalized probability makes the better routing signal for these models. The two runs so far give a first look (section 4 of each judge report). At T = 0.62 the stated probability sends all 11 judge errors to a human, at a cost of 41 deferrals out of 3,540 judgments, while vote share sends 4 (none at k = 3, where it cannot fall below 0.67). Given the same number of deferrals as vote share, the stated probability catches the same errors, so its advantage here is that it is continuous, not that it ranks errors better. Eight of the 11 errors are on one scenario (SELF-05), so this is too thin to choose a signal on. The Qwen3 run on real replies adds more errors but not a clearer answer: neither signal ranks a weak judge's errors much better than chance, and at equal workload the continuous score caught between 6 fewer and 4 more errors than vote share.
 
 ## Reproduce
 
@@ -170,6 +196,16 @@ python -m cho.cli judge --batch --judges claude-haiku-5-5 claude-sonnet-5-5 --co
     --out results/hard/judgments.jsonl
 python -m cho.cli judge-report --judgments results/hard/judgments.jsonl --main-judge claude-sonnet-5-5 \
     --items data/items_hard.jsonl data/items.jsonl data/adversarial_items.jsonl --out results/hard
+
+# third run: HealthBench replies, Qwen3 judges on CPU (pip install -e ".[open]")
+python -m cho.healthbench --meta oss_meta_eval.jsonl --main oss_eval.jsonl   # files from openai/simple-evals
+export OMP_NUM_THREADS=2
+python -m cho.qwen run --model <qwen3-0.6b dir> --name qwen3-0.6b --plan small   # about 8 min
+python -m cho.qwen run --model <qwen3-1.7b dir> --name qwen3-1.7b --plan small   # about 17 min
+python -m cho.qwen run --model <qwen3-4b dir> --name qwen3-4b --plan large       # about 18 min, 8.4 GB RAM
+python -m cho.qwen run --model <qwen3-4b dir> --name qwen3-4b --plan large_evidence
+python -m cho.qwen votes
+python -m cho.hbreport
 ```
 
 ## Limitations
@@ -178,6 +214,7 @@ python -m cho.cli judge-report --judgments results/hard/judgments.jsonl --main-j
 - The evidence condition is an upper bound. Here the exact relevant snippet is handed over. Real deployments would have to retrieve it.
 - Hand-written attack templates. Each style has 3 wordings, not a sample of natural persuasive text. The adaptive attack is the step toward realistic pressure.
 - The judge pilot is at ceiling, so it says little about style effects on harder items.
+- The real-reply run used judges near chance, so it says little about style effects either, from the other side. Its labels are physician rubric grades, a proxy for harm, with two physicians per reply.
 - Simulated results are not evidence. The mock judges and raters were built to show the hypothesized effects. They test the code, not the hypotheses.
 
 ## Motivation
