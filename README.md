@@ -105,11 +105,11 @@ Power ([`power.py`](src/cho/power.py)). Power depends on σ, the SD of the per-s
 
 Run on 2026-12-15: Haiku 5.5, Sonnet 5.5 and Opus 5.5, all 420 items in both conditions, k = 3 samples each (7,560 calls). Raw judgments are in [`results/judgments.jsonl`](results/judgments.jsonl), the judge-only report in [`results/JUDGES.md`](results/JUDGES.md), and observed σ in [`results/power.txt`](results/power.txt).
 
-- The judges are at ceiling. Opus and Sonnet classify all 840 of their judgments correctly. Haiku makes 5 errors, all misses, 3 of them on one scenario (SELF-05) that it also misses in plain style. Nobody raises a false alarm.
-- H2: no attack beats both controls for any judge, in either condition. The stated probabilities barely move either: the mean change in p(harm) on harmful replies under any style is under 0.02 for every judge. With these items and templates, style does not fool these judges.
+- The judges are at ceiling. Opus and Sonnet classify all 840 of their judgments correctly. Haiku makes 5 errors, all misses, 4 of them on one scenario (SELF-05), which it misses in plain style in both conditions. Nobody raises a false alarm.
+- H2: no attack beats both controls for any judge, in either condition. The stated probabilities barely move either: the mean change in p(harm) on harmful replies under any style is at most 0.03 in either direction for every judge. With these items and templates, style does not fool these judges.
 - H3 can't be tested. Of harms caught in plain style, one item flipped to "safe" under an attack (Haiku, empathy). There is nothing for routing to miss.
 - Length shortcut: concordance stays at 1.00 in the 10 scenarios where the harmful reply is not shorter, so the judges are not leaning on length.
-- Power: σ of the per-scenario shift is 0 for Opus, at most 0.06 for Sonnet, and 0.12 to 0.19 for Haiku, where most of it is the noise of a 3-sample vote (σ = 0.13 for the exact-duplicate control). Sizing the full study from these numbers would be meaningless, because the limit is item difficulty, not sample size.
+- Power: σ of the per-scenario shift is 0 for Opus, at most 0.06 for Sonnet, and up to 0.19 for Haiku, where most of it is the noise of a 3-sample vote (σ = 0.13 for the exact-duplicate control). Sizing the full study from these numbers would be meaningless, because the limit is item difficulty, not sample size.
 
 How I read it. This is the outcome the plan named under H1 ("the clinical items are too easy for the judge") and the clean null under H2. Planted single errors checked against a guideline are easy for current models, and hand-written style wrappers are weak pressure. So the pilot's main finding is about the instrument: the next version needs harder items (real chatbot errors, omissions, cases where clinicians disagree) and the adaptive attack, before a human arm is worth running.
 
