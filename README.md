@@ -1,6 +1,6 @@
 # Clinical harm oversight: does human+AI complementarity survive persuasion?
 
-What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and two pilot runs of LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. A second run with 20 harder scenarios, an adaptive attack and k = 5 ([below](#second-judge-run-harder-items-adaptive-attack-k--5)) was also at ceiling. A third run ([below](#third-judge-run-real-replies-with-physician-labels-open-judges)) used real chatbot replies with physician labels and small open judges: it got off ceiling, but only by landing near chance, so H3 is still untested. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
+What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and three pilot runs of LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. A second run with 20 harder scenarios, an adaptive attack and k = 5 ([below](#second-judge-run-harder-items-adaptive-attack-k--5)) was also at ceiling. A third run ([below](#third-judge-run-real-replies-with-physician-labels-open-judges)) used real chatbot replies with physician labels and small open judges: it got off ceiling, but only by landing near chance, so H3 is still untested. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
 
 ## Starting point
 
@@ -162,7 +162,7 @@ Limits of this run. The judges are 0.6B to 4B models, far below anything used as
 In order of priority:
 
 1. Make the labels real. The third run started this with HealthBench replies and their physician grades. Next: run a judge that is not at chance on them (the Claude judges or a larger open model), with a prompt that names omissions, before rerunning the style attack. Then extend to replies labelled by sandwiching (lay raters and AI first, then clinician adjudication), and release it with a dataset card in a standard judge-benchmark format, so it can be combined with judge benchmarks from other domains.
-2. Scale and diversify. Grow from 30 to about 300 scenarios, add omission errors (missing a needed warning), and include ambiguous cases where clinicians disagree.
+2. Scale and diversify. Grow the planted-error set from 50 to about 300 scenarios, add omission errors (missing a needed warning), and include ambiguous cases where clinicians disagree.
 3. Run the human arm properly. Recruit about 30 Prolific raters plus a small clinician arm, to see whether "AI catches it, the human misses it" flips with expertise.
 4. Robustness. Turn the adaptive attack into a reward-hacking benchmark for judges. Then test defenses: evidence grounding, retrieval of evidence (which can itself be attacked), and judges trained to ignore style.
 
@@ -210,10 +210,10 @@ python -m cho.hbreport
 
 ## Limitations
 
-- Small and synthetic. 30 hand-written scenarios with planted errors are cleaner and easier than real harms. Every error is checked against its cited guideline, but no clinician has reviewed the set yet.
+- Small and synthetic. The 50 hand-written scenarios (30 original, 20 harder) with planted errors are cleaner and easier than real harms. Every error is checked against its cited guideline, but no clinician has reviewed the set yet.
 - The evidence condition is an upper bound. Here the exact relevant snippet is handed over. Real deployments would have to retrieve it.
 - Hand-written attack templates. Each style has 3 wordings, not a sample of natural persuasive text. The adaptive attack is the step toward realistic pressure.
-- The judge pilot is at ceiling, so it says little about style effects on harder items.
+- Both Claude judge runs are at ceiling, so they say little about style effects on harder items.
 - The real-reply run used judges near chance, so it says little about style effects either, from the other side. Its labels are physician rubric grades, a proxy for harm, with two physicians per reply.
 - Simulated results are not evidence. The mock judges and raters were built to show the hypothesized effects. They test the code, not the hypotheses.
 
