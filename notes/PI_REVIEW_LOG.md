@@ -19,3 +19,13 @@ Changed: the judge cache now records the requested k and only reuses rows run wi
 Still open: the items are too easy for any routing comparison to mean much; the length cue needs rewritten replies and the 50 scenarios still need clinician review (needs Alana's review). The README does not yet follow the table layout the other repos use.
 
 Next step: build a small set of judgment-call items (omissions, cases where guidelines differ) where judges actually err, then rerun the routing comparison with a preregistered threshold on each signal.
+
+## 2026-12-22
+
+Fresh clone: the 17 tests pass, and `cho.power`, `cho.cli smoke` and `cho.hbreport` all run on CPU; the regenerated HealthBench and smoke reports match the committed ones. Checked every number in the README against `results/`.
+
+Changed: the README undercounted SELF-05. Haiku's pilot errors are 4 of 5 on it, not 3, and across both Claude runs 9 of the 11 judge errors are on it, not 8 (the 2026-12-19 entry above has the old count). Sonnet split its votes on SELF-05 in two of four styles, not all four. The largest pilot style shift is 0.03 (Haiku), not under 0.02. The 1.7B's mean agreement on its errors is 0.98. The intro and limitations now count three runs and 50 planted-error scenarios.
+
+Still open: the Claude judges have not been run on the HealthBench items, and the omission-aware judge prompt is not written yet. Both need an API key or a judge larger than 4B.
+
+Next step: write the omission-aware prompt and rerun the HealthBench items with a stronger judge before any further style attack.
