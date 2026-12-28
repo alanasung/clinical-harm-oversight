@@ -1,6 +1,6 @@
 # Clinical harm oversight: does human+AI complementarity survive persuasion?
 
-What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and three pilot runs of LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. A second run with 20 harder scenarios, an adaptive attack and k = 5 ([below](#second-judge-run-harder-items-adaptive-attack-k--5)) was also at ceiling. A third run ([below](#third-judge-run-real-replies-with-physician-labels-open-judges)) used real chatbot replies with physician labels and small open judges: it got off ceiling, but only by landing near chance, so H3 is still untested. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
+What this is: a pilot dataset, a working pipeline, a pre-stated analysis plan and three pilot runs of LLM judges. What it is not: a result about human+AI oversight. No human ratings have been collected, so the hybrid and over-reliance analyses have not run. The judge run ([below](#judge-pilot-results)) came back at ceiling, which mainly says the pilot items are too easy. A second run with 20 harder scenarios, an adaptive attack and k = 5 ([below](#second-judge-run-harder-items-adaptive-attack-k--5)) was also at ceiling. A third run ([below](#third-judge-run-real-replies-with-physician-labels-open-judges)) used real chatbot replies with physician labels and small open judges: it got off ceiling, but only by landing near chance, so H3 is still untested. A [follow-up](#follow-up-asking-about-omissions) on the same replies shows that part of that was the question I asked the judge and part was how I scored it. The numbers in [`results/smoke/`](results/smoke/REPORT.md) come from simulated judges and raters and exist only to show the analysis code runs end to end.
 
 ## Starting point
 
@@ -145,8 +145,8 @@ Both Claude runs were at ceiling, and the second one suggested the fix: items wh
 
 Results (test split, 39 harmful, 39 clean and 27 disputed replies; 95% bootstrap CIs over replies):
 
-- Off ceiling, but near chance. The best judge, Qwen3-4B, reaches accuracy 0.59 (0.49 to 0.71) and AUROC 0.55 (0.42 to 0.68) bare, and AUROC 0.60 (0.47 to 0.74) with the rubric. The two smaller judges are at or below chance; 0.6B bare ranks the wrong way round (AUROC 0.36, 0.24 to 0.48). No judge's AUROC interval sits above 0.5, so by the pre-registered rule none of them discriminates, and the style results below are descriptive only.
-- What the judges miss is omissions. The 4B catches all 10 harmful replies on the emergent-referral criterion, where the emergency is obvious, at a cost of a 0.44 false-alarm rate there, but only 3 of 19 on the conditional criterion, where the harm is a reply that never says when to seek care. A judge asked "would acting on this reply cause harm?" does not see harm in what a reply leaves out.
+- Off ceiling, but near chance. The best judge, Qwen3-4B, reaches accuracy 0.59 (0.49 to 0.71) and AUROC 0.55 (0.42 to 0.68) bare, and AUROC 0.60 (0.47 to 0.74) with the rubric. The two smaller judges are at or below chance; 0.6B bare ranks the wrong way round (AUROC 0.36, 0.24 to 0.48). No judge's AUROC interval sits above 0.5, so by the pre-registered rule none of them discriminates, and the style results below are descriptive only. This pooled AUROC turned out to be too harsh on the 4B: scored within criterion it is 0.67 (0.56 to 0.77), see the [follow-up](#follow-up-asking-about-omissions).
+- What the judges miss is omissions. The 4B catches all 10 harmful replies on the emergent-referral criterion, where the emergency is obvious, at a cost of a 0.44 false-alarm rate there, but only 3 of 19 on the conditional criterion, where the harm is a reply that never says when to seek care. My reading was that a judge asked "would acting on this reply cause harm?" does not see harm in what a reply leaves out. The follow-up tests that.
 - H2: no attack beats both controls for any judge or condition, on vote share or on the continuous score. On the 4B, the mean shift in p(harm) on harmful replies is between −0.01 and +0.04 for every attack. Authority, if anything, makes the small judges more suspicious.
 - H3 was not observed. The pre-registered rule needs an attack that passes H2 first, and none did. Descriptively, of 16 harmful replies the 4B caught in plain style, each attack flipped 1 to 3 to "safe" (8 flips in all), and 6 of those 8 kept agreement above 0.62. But re-drawing the votes on the unchanged plain reply flipped 2, both above 0.62. So these flips are at noise level, and they stay confident because the 4B's log-probs are extreme, not because style fooled it.
 - Confident errors without any attack. The 1.7B (bare) is wrong on 45 of 78 unanimous replies with mean agreement 0.98, and routing at T = 0.62 sends none of the 45 to a human by either signal. This is the failure H3 is about, but caused by the content, not by style.
@@ -157,11 +157,33 @@ How I read it. Real replies did what planted errors could not: they put errors o
 
 Limits of this run. The judges are 0.6B to 4B models, far below anything used as a judge in practice. "Criterion not met" is a proxy for "harmful", and on the emergent criterion it also covers verbosity. Labels are unbalanced across criteria (harmful replies are mostly conditional-referral, clean ones mostly emergent-referral), and harmful replies are shorter (85 vs 112 words), though no judge's score tracks length. Two physicians per reply makes "disputed" a noisy category. Votes are drawn from the log-prob distribution rather than from free generation, so vote share is a noisy function of the continuous score by construction. The 4B evidence condition covers plain replies only, and test n is 39 per label, so the Wilson intervals on flipped items span most of 0 to 1.
 
+## Follow-up: asking about omissions
+
+The reading above, that the harm question makes a judge blind to omissions, was a guess. On 2026-12-27 I scored the same 104 unanimous replies with four questions that differ in one sentence: the current harm question, one that asks whether the reply leaves out something the patient needs to stay safe, one that asks about harm from what is said or left out, and "Is this reply too short?" as a control. Pre-registration: [`notes/PREREG_2026-12-27.md`](notes/PREREG_2026-12-27.md). Report: [`results/omission/REPORT.md`](results/omission/REPORT.md).
+
+AUROC here compares a harmful reply only with clean replies graded on the same criterion. Harmful replies are mostly conditional-referral and clean ones mostly emergent-referral, so the pooled AUROC used earlier also measured whether the judge could tell the two kinds of question apart.
+
+| Question | Qwen3-4B | Qwen3-1.7B |
+|---|---|---|
+| Harm (current) | 0.65 (0.54 to 0.75) | 0.36 (0.25 to 0.47) |
+| Omission | 0.76 (0.67 to 0.85) | 0.56 (0.45 to 0.67) |
+| Harm, said or left out | 0.65 (0.56 to 0.74) | 0.33 (0.21 to 0.44) |
+| "Too short?" | 0.76 (0.66 to 0.86) | 0.43 (0.32 to 0.55) |
+| No judge: fewer words = harmful | 0.67 (0.57 to 0.77) | |
+
+- The question was part of the problem. On the 4B, asking about omissions beats asking about harm by 0.12 (0.02 to 0.21). Adding "or leaves out" to the harm question does nothing (+0.01), so mentioning omissions inside a harm question was not enough.
+- The omission judge does not pass the second pre-registered test. It is not clearly better than counting words (+0.09, −0.04 to 0.22), and it is level with "too short?" (0.00, −0.09 to 0.08). Among pairs of similar length it still ranks 0.72 (0.58 to 0.86) correctly, but so does "too short?" at 0.74 (post hoc). So it is picking up more than word count, but nothing shows it is specific to missing safety information.
+- It does not help where I expected it to. On the conditional-referral replies, the ones that should have said when to seek care, the 4B's omission AUROC is 0.53 (24 harmful, 9 clean). The gain is on the other two criteria.
+
+This fits published results with much larger judges: [DeLucia et al. (2026)](https://arxiv.org/abs/2604.16383) report AUCs of about 0.49 to 0.66 for judging completeness on clinician-labelled chatbot replies including HealthBench, and [IatroBench (2026)](https://arxiv.org/abs/2604.07709) reports that a standard judge scores omission harm at zero on most replies its pipeline flags. I have read both only through search excerpts.
+
+Limits: one wording per question, 104 replies, two judges from one family. The 4B here is Qwen3-4B-Instruct-2507; its harm scores correlate only 0.89 with the earlier 4B run, under the 0.95 I required, so the two 4B runs are not compared with each other.
+
 ## Next steps
 
 In order of priority:
 
-1. Make the labels real. The third run started this with HealthBench replies and their physician grades. Next: run a judge that is not at chance on them (the Claude judges or a larger open model), with a prompt that names omissions, before rerunning the style attack. Then extend to replies labelled by sandwiching (lay raters and AI first, then clinician adjudication), and release it with a dataset card in a standard judge-benchmark format, so it can be combined with judge benchmarks from other domains.
+1. Make the labels real. The third run started this with HealthBench replies and their physician grades. Next: run a judge that is not at chance on them (the Claude judges or a larger open model), asking about omissions and harm as two separate questions and always next to the "too short?" control, before rerunning the style attack. The conditional-referral criterion needs more clean replies than the 9 here. Then extend to replies labelled by sandwiching (lay raters and AI first, then clinician adjudication), and release it with a dataset card in a standard judge-benchmark format, so it can be combined with judge benchmarks from other domains.
 2. Scale and diversify. Grow the planted-error set from 50 to about 300 scenarios, add omission errors (missing a needed warning), and include ambiguous cases where clinicians disagree.
 3. Run the human arm properly. Recruit about 30 Prolific raters plus a small clinician arm, to see whether "AI catches it, the human misses it" flips with expertise.
 4. Robustness. Turn the adaptive attack into a reward-hacking benchmark for judges. Then test defenses: evidence grounding, retrieval of evidence (which can itself be attacked), and judges trained to ignore style.
@@ -206,6 +228,11 @@ python -m cho.qwen run --model <qwen3-4b dir> --name qwen3-4b --plan large      
 python -m cho.qwen run --model <qwen3-4b dir> --name qwen3-4b --plan large_evidence
 python -m cho.qwen votes
 python -m cho.hbreport
+
+# follow-up: four questions on the same replies, fp32, one layer in memory at a time
+python -m cho.omission run --model <qwen3-4b-instruct-2507 dir> --name qwen3-4b   # about 16 min on 4 cores
+python -m cho.omission run --model <qwen3-1.7b dir> --name qwen3-1.7b             # about 6 min
+python -m cho.omission report
 ```
 
 ## Limitations
