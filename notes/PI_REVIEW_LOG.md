@@ -29,3 +29,13 @@ Changed: the README undercounted SELF-05. Haiku's pilot errors are 4 of 5 on it,
 Still open: the Claude judges have not been run on the HealthBench items, and the omission-aware judge prompt is not written yet. Both need an API key or a judge larger than 4B.
 
 Next step: write the omission-aware prompt and rerun the HealthBench items with a stronger judge before any further style attack.
+
+## 2026-12-27
+
+Checked the third judge run against two 2026 papers on omissions and completeness judging (arXiv 2604.16383, 2604.07709, both read through search excerpts because arxiv.org is blocked here). The README claimed that asking about harm makes the judge miss omissions, which had not been tested, and its pooled AUROC mixed harm with which criterion a reply was graded on.
+
+Changed: a pre-registered comparison of four judge questions on the same 104 replies, scored within criterion. On Qwen3-4B the omission question beats the harm question by 0.12 (0.02 to 0.21), but it is level with "is this reply too short?" and not clearly better than word count, and it does not help on the conditional-referral replies. Rescored within criterion, the earlier 4B run is 0.67 (0.56 to 0.77), so "near chance" was too harsh and the README now says so. Tests cover the new metric and the prompt packing.
+
+Still open: only 9 clean conditional-referral replies, so that criterion is close to unreadable; the HealthBench source files could not be downloaded in this session to add more. One wording per question. The 50 planted-error scenarios still need clinician review (needs Alana's review).
+
+Next step: add conditional-referral replies until both labels have 30 or more, then rerun the omission and "too short?" questions on that criterion alone.
