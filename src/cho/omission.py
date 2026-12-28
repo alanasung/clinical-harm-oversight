@@ -19,6 +19,7 @@ from .analyze import md_table
 from .dataset import ROOT
 from .hybrid import auroc
 from .judges import JUDGE_SYSTEM
+from .qwen import OUT as HB_OUT
 from .qwen import PREFILL, all_items, load_labels, qwen_prompt
 from .stream import score_suffixes
 
@@ -82,6 +83,39 @@ def boot_indices(y, strata, n_boot=N_BOOT, seed=SEED):
     return [np.concatenate([rng.choice(c, len(c)) for c in cells if len(c)]) for _ in range(n_boot)]
 
 
+def length_matched_auroc(y, s, strata, words, tol=0.25) -> tuple[float, int]:
+    """Stratified AUROC over pairs whose word counts differ by at most `tol` of the longer reply."""
+    wins, n = 0.0, 0
+    for i in np.flatnonzero(y == 1):
+        for j in np.flatnonzero((y == 0) & (strata == strata[i])):
+            if abs(words[i] - words[j]) <= tol * max(words[i], words[j]):
+                wins += (s[i] > s[j]) + 0.5 * (s[i] == s[j])
+                n += 1
+    return (wins / n if n else float("nan")), n
+
+
+def post_hoc(y, crit, words, scores, items) -> str:
+    boots = boot_indices(y, crit)
+    rows = []
+    for name, s in {**{f"{j}, {q}": s for (j, q), s in scores.items()}, "fewer words = harmful": -words}.items():
+        a, n = length_matched_auroc(y, s, crit, words)
+        draws = [length_matched_auroc(y[b], s[b], crit[b], words[b])[0] for b in boots[:1000]]
+        rows.append(dict(score=name, pairs=n, auroc=a, ci=ci(draws)))
+    old = defaultdict(dict)
+    for r in map(json.loads, (HB_OUT / "raw.jsonl").read_text().splitlines()):
+        old[(r["judge"], r["condition"])][r["item_id"]] = r["d"]
+    prev = []
+    for (j, c), d in sorted(old.items()):
+        s = np.array([d[it.item_id] for it in items])
+        prev.append(dict(judge=j, condition=c, stratified_auroc=stratified_auroc(y, s, crit),
+                         ci=ci([stratified_auroc(y[b], s[b], crit[b]) for b in boots]), pooled_auroc=auroc(y, s)))
+    return ("\n## 5. Post hoc: pairs of similar length\n\n"
+            "Added after seeing sections 1 to 4. Only pairs within a criterion whose word counts differ by at most 25%; "
+            "1,000 draws.\n\n" + md_table(rows)
+            + "\n## 6. Post hoc: the 2026-12-20 scores, stratified\n\n"
+            "The committed bf16 scores for all 104 replies, scored within criterion.\n\n" + md_table(prev))
+
+
 def ci(v) -> str:
     lo, hi = np.percentile(v, [2.5, 97.5])
     return f"{lo:.2f} to {hi:.2f}"
@@ -139,7 +173,8 @@ def report(raw: list[dict]) -> str:
             "`pooled_auroc` is the version used in the 2026-12-20 report, which also rewards telling criteria apart.\n\n"
             + md_table(main) + "\n## 2. Paired differences in stratified AUROC\n\n" + md_table(diffs)
             + "\n## 3. AUROC by criterion\n\n" + md_table(by)
-            + "\n## 4. Yes/no verdicts on the test split\n\n" + md_table(verdicts))
+            + "\n## 4. Yes/no verdicts on the test split\n\n" + md_table(verdicts)
+            + post_hoc(y, crit, -short, scores, items))
 
 
 def cmd_report(a):
