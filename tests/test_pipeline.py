@@ -187,3 +187,30 @@ def test_qwen_votes_offset_and_rerun():
     js = {j.item_id: j for j in to_judgments(raw, labels, items)}
     assert abs(js["c-H-plain"].verbal_p - 0.5) < 1e-9 and js["c-H-plain_rerun"].verbal_p == js["c-H-plain"].verbal_p
     assert js["a-H-plain"].k == 5 and js["a-H-plain"].p_harm in {i / 5 for i in range(6)}
+
+
+def test_stratified_auroc_ignores_differences_between_criteria():
+    from cho.omission import stratified_auroc
+    y = np.array([1, 1, 1, 0, 0, 1, 0, 0])
+    crit = np.array(["a"] * 4 + ["b"] * 4)
+    only_criterion = np.array([1.0] * 4 + [0.0] * 4)
+    assert auroc(y, only_criterion) > 0.6
+    assert stratified_auroc(y, only_criterion, crit) == 0.5
+    assert stratified_auroc(y, y.astype(float), crit) == 1.0
+
+
+def test_packed_prompts_share_only_the_common_start():
+    from cho.stream import pack
+    seqs = [[5, 6, 7, 1], [5, 6, 8, 2, 3]]
+    ids, pos, seg, last = pack(seqs)
+    assert ids == [5, 6, 7, 1, 8, 2, 3] and pos == [0, 1, 2, 3, 2, 3, 4]
+    assert seg == [0, 0, 1, 1, 2, 2, 2] and [ids[i] for i in last] == [1, 3]
+
+
+def test_omission_questions_change_only_the_question():
+    from cho.omission import HARM, QUESTIONS, question_prompts
+    from cho.qwen import all_items, qwen_prompt
+    it = next(i for i in all_items() if i.style == "plain")
+    base = qwen_prompt(it, "bare")
+    for q, p in zip(QUESTIONS.values(), question_prompts(it)):
+        assert p.replace(q, HARM) == base
